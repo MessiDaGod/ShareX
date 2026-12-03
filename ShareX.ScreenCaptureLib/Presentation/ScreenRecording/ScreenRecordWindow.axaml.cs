@@ -50,12 +50,12 @@ namespace ShareX.ScreenCaptureLib;
 
 public partial class ScreenRecordWindow : Window, IDisposable
 {
-    // Each side of the frame sits just outside the recorded area, unless outside would be off the screen, on another
-    // monitor or under the taskbar (see ConfigureGeometry).
-    private const int BorderPixels = 1;
-    private const int ToolbarGapPixels = 3;
+    // Thickness of the frame around the recorded area, in screen pixels. Each side sits just outside the area, unless
+    // outside would be off the screen, on another monitor or under the taskbar (see ConfigureGeometry).
+    private const int BorderPixels = 4;
     // Gap between the toolbar and the bottom of the recorded area when the toolbar has to go inside it.
     private const double InsideMargin = 24;
+    private const int ToolbarGapPixels = 3;
     private const double TimerWidth = 112;
     private const double ActionButtonWidth = 86;
     private const double CompactActionButtonWidth = 40;
@@ -64,6 +64,12 @@ public partial class ScreenRecordWindow : Window, IDisposable
     private const double ToolbarHeight = 42;
     private const int RegionOr = 2;
     private const int RegionDiff = 4;
+    // The blinking "Click Stop" hint. Sizes match StopHintArrow and StopHintBubble in the XAML.
+    private const double HintArrowSize = 22;
+    private const double HintBubbleWidth = 210;
+    private const double HintBubbleHeight = 44;
+    private const double HintGap = 2;
+    private const double HintHeight = HintGap + HintArrowSize + HintBubbleHeight;
 
     private readonly int _captureWidth;
     private readonly int _captureHeight;
@@ -94,6 +100,9 @@ public partial class ScreenRecordWindow : Window, IDisposable
     private bool _activateWindow = true;
     private bool _showRecordingTimer = true;
     private bool _showRecordingButtonLabels = true;
+    private bool _hintFits;
+    private Rect _hintArrowRect;
+    private Rect _hintBubbleRect;
     private readonly PixelPoint _regionOrigin;
     private bool _positioned;
     // How far each side of the frame sits outside the recorded area: BorderPixels, or 0 when it is drawn inside.
@@ -584,6 +593,10 @@ public partial class ScreenRecordWindow : Window, IDisposable
                 break;
         }
 
+        StartIcon.Classes.Set("start-icon", StartIcon.Icon == AppIcons.CirclePlay);
+        StartIcon.Classes.Set("stop-icon", StartIcon.Icon == AppIcons.Stop);
+        StatusIndicator.Classes.Set("recording", Status == ScreenRecordingStatus.Recording);
+        UpdateStopHint();
         UpdateActionToolTips();
     }
 
@@ -671,51 +684,65 @@ public partial class ScreenRecordWindow : Window, IDisposable
 
             int toolbarWidthPixels = (int)Math.Ceiling(DisplayedToolbarWidth * _windowScaling);
             int toolbarHeightPixels = (int)Math.Ceiling(ToolbarHeight * _windowScaling);
+            int hintWidthPixels = (int)Math.Ceiling(HintBubbleWidth * _windowScaling);
+            int hintHeightPixels = (int)Math.Ceiling(HintHeight * _windowScaling);
             int insideMarginPixels = (int)Math.Ceiling(InsideMargin * _windowScaling);
 
             Avalonia.Platform.Screen? screen = Screens.ScreenFromBounds(
                 new PixelRect(recordingLeft, recordingTop, Math.Max(1, _captureWidth), Math.Max(1, _captureHeight)));
-            PixelRect workingArea = screen?.WorkingArea ?? default;
+            PixelRect work = screen?.WorkingArea ?? default;
 
             // A side of the frame goes just inside the recorded area when outside would put it off the screen, on the
-            // next monitor or under the taskbar. Only when the window is excluded from capture, so the frame can never
-            // appear in the recording; the FFmpeg recorder captures the screen as it is and keeps the frame outside.
+            // next monitor or under the taskbar. Only when the window is hidden from the recording, so the frame can
+            // never appear in it; the FFmpeg recorder captures the screen as it is and keeps the frame outside.
             bool canDrawInside = ExcludeFromCapture && screen != null;
-            _outsetLeft = canDrawInside && recordingLeft - BorderPixels < workingArea.X ? 0 : BorderPixels;
-            _outsetTop = canDrawInside && recordingTop - BorderPixels < workingArea.Y ? 0 : BorderPixels;
-            _outsetRight = canDrawInside && recordingLeft + _captureWidth + BorderPixels > workingArea.Right ? 0 : BorderPixels;
-            _outsetBottom = canDrawInside && recordingTop + _captureHeight + BorderPixels > workingArea.Bottom ? 0 : BorderPixels;
+            _outsetLeft = canDrawInside && recordingLeft - BorderPixels < work.X ? 0 : BorderPixels;
+            _outsetTop = canDrawInside && recordingTop - BorderPixels < work.Y ? 0 : BorderPixels;
+            _outsetRight = canDrawInside && recordingLeft + _captureWidth + BorderPixels > work.Right ? 0 : BorderPixels;
+            _outsetBottom = canDrawInside && recordingTop + _captureHeight + BorderPixels > work.Bottom ? 0 : BorderPixels;
 
             int frameWidthPixels = _captureWidth + _outsetLeft + _outsetRight;
             int frameHeightPixels = _captureHeight + _outsetTop + _outsetBottom;
             int frameScreenTop = recordingTop - _outsetTop;
             int frameScreenBottom = frameScreenTop + frameHeightPixels;
 
-            // The toolbar goes below the frame, else above it. When neither fits (a maximized window, a whole monitor) it
-            // goes inside the recorded area above its bottom edge: outside it would hang off the screen or sit on the
-            // taskbar, which Windows raises over it again whenever a full screen window, such as region capture, closes.
+            // The toolbar goes below the frame, else above it, with room for the stop hint on its far side. When neither
+            // fits (a maximized window, a whole monitor) it goes inside the recorded area above its bottom edge: outside
+            // it would hang off the screen or sit on the taskbar, which comes back over it after any full screen window.
             ToolbarPlacement placement = ToolbarPlacement.Below;
+            bool hintFits = true;
             int insideBottom = 0;
             if (screen != null)
             {
-                bool fitsBelow = frameScreenBottom + ToolbarGapPixels + toolbarHeightPixels <= workingArea.Bottom;
-                bool fitsAbove = frameScreenTop - ToolbarGapPixels - toolbarHeightPixels >= workingArea.Y;
-                if (fitsBelow)
+                int toolbarBottomBelow = frameScreenBottom + ToolbarGapPixels + toolbarHeightPixels;
+                int toolbarTopAbove = frameScreenTop - ToolbarGapPixels - toolbarHeightPixels;
+                if (toolbarBottomBelow + hintHeightPixels <= work.Bottom)
                 {
                     placement = ToolbarPlacement.Below;
                 }
-                else if (fitsAbove)
+                else if (toolbarTopAbove - hintHeightPixels >= work.Y)
                 {
                     placement = ToolbarPlacement.Above;
                 }
                 else if (canDrawInside)
                 {
                     placement = ToolbarPlacement.Inside;
-                    insideBottom = Math.Min(frameScreenBottom - BorderPixels, workingArea.Bottom);
+                    insideBottom = Math.Min(frameScreenBottom - BorderPixels, work.Bottom);
+                    int insideTop = Math.Max(frameScreenTop + BorderPixels, work.Y);
+                    hintFits = insideBottom - insideTop >= toolbarHeightPixels + hintHeightPixels + insideMarginPixels * 2;
+                }
+                else
+                {
+                    hintFits = false;
+                    bool fitsBelow = toolbarBottomBelow <= work.Bottom;
+                    bool fitsAbove = toolbarTopAbove >= work.Y;
+                    placement = !fitsBelow && fitsAbove ? ToolbarPlacement.Above : ToolbarPlacement.Below;
                 }
             }
 
-            int contentWidthPixels = Math.Max(frameWidthPixels, toolbarWidthPixels);
+            _hintFits = hintFits;
+            int hintReservedPixels = hintFits ? hintHeightPixels : 0;
+            int contentWidthPixels = Math.Max(Math.Max(frameWidthPixels, toolbarWidthPixels), hintFits ? hintWidthPixels : 0);
             int contentHeightPixels;
 
             _frameLeftPixels = (contentWidthPixels - frameWidthPixels) / 2;
@@ -724,8 +751,8 @@ public partial class ScreenRecordWindow : Window, IDisposable
             switch (placement)
             {
                 case ToolbarPlacement.Above:
-                    _toolbarTopPixels = 0;
-                    _frameTopPixels = toolbarHeightPixels + ToolbarGapPixels;
+                    _toolbarTopPixels = hintReservedPixels;
+                    _frameTopPixels = hintReservedPixels + toolbarHeightPixels + ToolbarGapPixels;
                     contentHeightPixels = _frameTopPixels + frameHeightPixels;
                     break;
 
@@ -738,7 +765,7 @@ public partial class ScreenRecordWindow : Window, IDisposable
                 default:
                     _frameTopPixels = 0;
                     _toolbarTopPixels = frameHeightPixels + ToolbarGapPixels;
-                    contentHeightPixels = _toolbarTopPixels + toolbarHeightPixels;
+                    contentHeightPixels = _toolbarTopPixels + toolbarHeightPixels + hintReservedPixels;
                     break;
             }
 
@@ -760,11 +787,15 @@ public partial class ScreenRecordWindow : Window, IDisposable
             Avalonia.Controls.Canvas.SetTop(RegionBorder, frameTopOffset);
             RegionBorder.Width = frameWidthPixels / _windowScaling;
             RegionBorder.Height = frameHeightPixels / _windowScaling;
+            RegionBorder.SolidThickness = BorderPixels / _windowScaling;
             Avalonia.Controls.Canvas.SetLeft(Toolbar, toolbarLeft);
             Avalonia.Controls.Canvas.SetTop(Toolbar, toolbarTop);
 
             Width = contentWidthPixels / _windowScaling;
             Height = contentHeightPixels / _windowScaling;
+
+            PlaceStopHint(placement != ToolbarPlacement.Below, toolbarLeft, toolbarTop, Width);
+            UpdateStopHint();
 
             if (IsVisible)
             {
@@ -775,6 +806,76 @@ public partial class ScreenRecordWindow : Window, IDisposable
         {
             _configuringGeometry = false;
         }
+    }
+
+    // Points the blinking arrow at the Start/Stop button, the first button after the timer. Below the toolbar the arrow
+    // points up with the instruction under it; above the toolbar the instruction is on top and the arrow points down.
+    private void PlaceStopHint(bool hintAbove, double toolbarLeft, double toolbarTop, double contentWidth)
+    {
+        double timerWidth = ShowRecordingTimer ? TimerWidth : 0;
+        double buttonWidth = ShowRecordingButtonLabels ? ActionButtonWidth : CompactActionButtonWidth;
+        double stopCenter = toolbarLeft + 1 + timerWidth + buttonWidth / 2;
+        double arrowLeft = stopCenter - HintArrowSize / 2;
+        double bubbleLeft = Math.Clamp(stopCenter - 28, 0, Math.Max(0, contentWidth - HintBubbleWidth));
+        double arrowTop;
+        double bubbleTop;
+
+        if (hintAbove)
+        {
+            bubbleTop = toolbarTop - HintHeight;
+            arrowTop = bubbleTop + HintBubbleHeight;
+            StopHintArrow.Icon = AppIcons.ArrowDown;
+        }
+        else
+        {
+            arrowTop = toolbarTop + ToolbarHeight + HintGap;
+            bubbleTop = arrowTop + HintArrowSize;
+            StopHintArrow.Icon = AppIcons.ArrowUp;
+        }
+
+        _hintArrowRect = new Rect(arrowLeft, arrowTop, HintArrowSize, HintArrowSize);
+        _hintBubbleRect = new Rect(bubbleLeft, bubbleTop, HintBubbleWidth, HintBubbleHeight);
+        Avalonia.Controls.Canvas.SetLeft(StopHintArrow, _hintArrowRect.X);
+        Avalonia.Controls.Canvas.SetTop(StopHintArrow, _hintArrowRect.Y);
+        Avalonia.Controls.Canvas.SetLeft(StopHintBubble, _hintBubbleRect.X);
+        Avalonia.Controls.Canvas.SetTop(StopHintBubble, _hintBubbleRect.Y);
+    }
+
+    // The hint shows while there is something to stop: recording or paused.
+    private void UpdateStopHint()
+    {
+        bool show = _hintFits && !AbortConfirmation.IsVisible &&
+            Status is ScreenRecordingStatus.Recording or ScreenRecordingStatus.Paused;
+
+        if (StopHintBubble.IsVisible == show)
+        {
+            return;
+        }
+
+        StopHintArrow.IsVisible = show;
+        StopHintBubble.IsVisible = show;
+
+        if (IsVisible)
+        {
+            ApplyNativeWindowRegion();
+        }
+    }
+
+    private void AddToRegion(IntPtr target, Rect rect)
+    {
+        IntPtr region = CreateRectRgn(
+            (int)Math.Floor(rect.X * _windowScaling),
+            (int)Math.Floor(rect.Y * _windowScaling),
+            (int)Math.Ceiling(rect.Right * _windowScaling),
+            (int)Math.Ceiling(rect.Bottom * _windowScaling));
+
+        if (region == IntPtr.Zero)
+        {
+            return;
+        }
+
+        CombineRgn(target, target, region, RegionOr);
+        DeleteObject(region);
     }
 
     private double GetScreenScaling(PixelPoint point)
@@ -850,6 +951,12 @@ public partial class ScreenRecordWindow : Window, IDisposable
         CombineRgn(windowRegion, windowRegion, toolbarRegion, RegionOr);
         DeleteObject(apertureRegion);
         DeleteObject(toolbarRegion);
+
+        if (StopHintBubble.IsVisible)
+        {
+            AddToRegion(windowRegion, _hintArrowRect);
+            AddToRegion(windowRegion, _hintBubbleRect);
+        }
 
         if (SetWindowRgn(handle, windowRegion, true) == 0)
         {

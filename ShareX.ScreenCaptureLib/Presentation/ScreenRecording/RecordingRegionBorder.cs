@@ -23,6 +23,7 @@
 
 #endregion License Information (GPL v3)
 
+using System;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -37,6 +38,7 @@ public sealed class RecordingRegionBorder : Control
         new DashStyle([5, 5], 0));
 
     private IBrush _accentBrush = Brushes.Goldenrod;
+    private double _solidThickness;
 
     public IBrush AccentBrush
     {
@@ -48,12 +50,32 @@ public sealed class RecordingRegionBorder : Control
         }
     }
 
+    // 0 keeps the one pixel dashed outline. Above 0 the frame is a solid ring of the accent colour,
+    // this many units thick, drawn inward from the edge of the control.
+    public double SolidThickness
+    {
+        get => _solidThickness;
+        set
+        {
+            _solidThickness = value;
+            InvalidateVisual();
+        }
+    }
+
     public override void Render(DrawingContext context)
     {
         base.Render(context);
 
         if (Bounds.Width <= 1 || Bounds.Height <= 1)
         {
+            return;
+        }
+
+        if (_solidThickness > 0)
+        {
+            double thickness = Math.Min(_solidThickness, Math.Min(Bounds.Width, Bounds.Height) / 2);
+            Rect ring = new(thickness / 2, thickness / 2, Bounds.Width - thickness, Bounds.Height - thickness);
+            context.DrawRectangle(null, new Pen(_accentBrush, thickness), ring);
             return;
         }
 
