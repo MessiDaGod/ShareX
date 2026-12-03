@@ -50,6 +50,8 @@ namespace ShareX;
 
 internal partial class ScreenRecorderBarWindow : Window
 {
+    private const string StartRecordingLabel = "Start recording";
+
     private readonly ScreenRecorderBarSettings _draft;
     private readonly bool _gif;
     private readonly bool _native;
@@ -79,8 +81,9 @@ internal partial class ScreenRecorderBarWindow : Window
         if (!native) Title = Strings.TaskSettingsWindow_ScreenRecorder;
         RecordingRegion = region;
         CaptureWindow = window;
-        _recordButton = ActionButton(Strings.ScreenRecorderBar_Record, AppIcons.Circle, RequestRecord, toolbar: true);
+        _recordButton = ActionButton(StartRecordingLabel, AppIcons.Play, RequestRecord, toolbar: true);
         _recordButton.Classes.Add("recorder-record");
+        _recordButton.SizeChanged += (_, _) => Dispatcher.UIThread.Post(AlignStartHint, DispatcherPriority.Loaded);
 
         if (native && !gif)
         {
@@ -194,7 +197,7 @@ internal partial class ScreenRecorderBarWindow : Window
         actions.Children.Add(grip);
         // Rebuild toolbar content when its labels change, keeping the active settings panel open.
         if (_recordButton.Parent is Panel oldParent) oldParent.Children.Remove(_recordButton);
-        _recordButton.Content = ButtonContent(Strings.ScreenRecorderBar_Record, AppIcons.Circle, toolbar: true);
+        _recordButton.Content = ButtonContent(StartRecordingLabel, AppIcons.Play, toolbar: true);
         actions.Children.Add(_recordButton);
         StackPanel startDelay = (StackPanel)SplitControl(Strings.ScreenRecorderBar_StartDelay, AppIcons.Timer,
             Capture.ScreenRecordStartDelayEnabled,
@@ -482,6 +485,8 @@ internal partial class ScreenRecorderBarWindow : Window
         PanelTitle.Text = title;
         PanelContent.Content = build();
         SettingsPanel.IsVisible = true;
+        // The open panel sits between the button and the arrow, so the arrow would point at the panel.
+        StartHint.IsVisible = false;
         Dispatcher.UIThread.Post(ClampToScreen, DispatcherPriority.Loaded);
     }
 
@@ -490,7 +495,20 @@ internal partial class ScreenRecorderBarWindow : Window
         SettingsPanel.IsVisible = false;
         PanelContent.Content = null;
         _activePanel = null;
+        StartHint.IsVisible = true;
         Dispatcher.UIThread.Post(ClampToScreen, DispatcherPriority.Loaded);
+    }
+
+    // Puts the blinking arrow under the centre of the Start button, with the instruction starting just left of it.
+    private void AlignStartHint()
+    {
+        if (_closed || StartHint.Parent is not Visual root) return;
+        Point? center = _recordButton.TranslatePoint(new Point(_recordButton.Bounds.Width / 2, 0), root);
+        if (center == null) return;
+        double x = center.Value.X;
+        double left = Math.Max(0, x - 28);
+        StartHint.Margin = new Thickness(left, 2, 0, 0);
+        StartHintArrow.Margin = new Thickness(Math.Max(0, x - left - StartHintArrow.Width / 2), 0, 0, 0);
     }
 
     private void ShowError(string message)
