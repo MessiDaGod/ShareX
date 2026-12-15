@@ -26,6 +26,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -55,6 +56,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
             _options = options;
             ApplySavedWindowState();
+            ApplyWindowBorder();
 
             Resized += OnWindowResized;
 
@@ -131,6 +133,41 @@ namespace ShareX.ImageEditor.Presentation.Views
 
             WindowState = _options.IsWindowMaximized ? WindowState.Maximized : WindowState.Normal;
         }
+
+        // A frame inside the window shows even when it is maximized, where Windows draws no border.
+        // On Windows 11 the window's own outline takes the same color.
+        private void ApplyWindowBorder()
+        {
+            if (_options == null) return;
+
+            Color color = _options.WindowBorderColor;
+            if (color.A == 0) return;
+
+            Border? frame = this.FindControl<Border>("WindowFrame");
+            if (frame != null)
+            {
+                frame.BorderBrush = new SolidColorBrush(color);
+                frame.BorderThickness = new Thickness(Math.Clamp(_options.WindowBorderThickness, 1, 50));
+            }
+
+            if (OperatingSystem.IsWindowsVersionAtLeast(10, 0, 22000))
+            {
+                Opened += (_, _) =>
+                {
+                    IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+                    if (handle == IntPtr.Zero) return;
+
+                    // COLORREF is 0x00BBGGRR.
+                    int colorRef = color.R | (color.G << 8) | (color.B << 16);
+                    DwmSetWindowAttribute(handle, DWMWA_BORDER_COLOR, ref colorRef, sizeof(int));
+                };
+            }
+        }
+
+        private const int DWMWA_BORDER_COLOR = 34;
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 
         private void QueueAutoSize(int retries)
         {

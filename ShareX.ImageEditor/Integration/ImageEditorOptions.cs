@@ -94,6 +94,22 @@ namespace ShareX.ImageEditor.Integration
             set => CanvasFillColorHex = ColorToHex(value);
         }
         public List<ImageEditorToolbarItemOptions> ToolbarItems { get; set; } = new List<ImageEditorToolbarItemOptions>();
+        /// <summary>
+        /// Color of a frame drawn around the whole editor window, so an editor is easy to tell apart from other windows.
+        /// Transparent (the default) draws no frame.
+        /// </summary>
+        public string WindowBorderColorHex { get; set; } = "#00000000";
+        [JsonIgnore]
+        public Color WindowBorderColor
+        {
+            get
+            {
+                try { return HexToColor(WindowBorderColorHex); }
+                catch { return Colors.Transparent; }
+            }
+            set => WindowBorderColorHex = ColorToHex(value);
+        }
+        public int WindowBorderThickness { get; set; } = 4;
 
         // Shared
         public string BorderColorHex { get; set; } = ColorToHex(PrimaryColor);

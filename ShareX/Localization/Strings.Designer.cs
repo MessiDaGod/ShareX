@@ -3655,6 +3655,11 @@ namespace ShareX.Localization {
                 return ResourceManager.GetString("TaskSettingsWindow_CanvasFillColor", resourceCulture);
             }
         }
+        public static string TaskSettingsWindow_EditorWindowBorderColor {
+            get {
+                return ResourceManager.GetString("TaskSettingsWindow_EditorWindowBorderColor", resourceCulture);
+            }
+        }
         public static string TaskSettingsWindow_AutoExpandCanvas {
             get {
                 return ResourceManager.GetString("TaskSettingsWindow_AutoExpandCanvas", resourceCulture);

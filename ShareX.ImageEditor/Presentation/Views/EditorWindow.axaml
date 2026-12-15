@@ -11,6 +11,8 @@
         WindowStartupLocation="CenterScreen"
         WindowState="Maximized">
 
-    <views:EditorView Name="EditorViewControl" UseBuiltInToolbars="True"/>
+    <Border Name="WindowFrame" BorderThickness="0">
+        <views:EditorView Name="EditorViewControl" UseBuiltInToolbars="True"/>
+    </Border>
 
 </Window>

@@ -2493,6 +2493,9 @@ Do you want to abort the active screen recording?</value>
   <data name="TaskSettingsWindow_CanvasFillColor" xml:space="preserve">
     <value>Fill color for added canvas area:</value>
   </data>
+  <data name="TaskSettingsWindow_EditorWindowBorderColor" xml:space="preserve">
+    <value>Editor window border color (transparent for none):</value>
+  </data>
   <data name="TaskSettingsWindow_Capture" xml:space="preserve">
     <value>Capture</value>
   </data>

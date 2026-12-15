@@ -942,6 +942,7 @@ internal sealed class TaskSettingsPageBuilder
                 Check(Strings.TaskSettingsWindow_ShowInsertImageDialog, () => options.ShowInsertImageDialog, value => options.ShowInsertImageDialog = value),
                 Check(Strings.TaskSettingsWindow_AutoExpandCanvas, () => options.AutoExpandCanvas, value => options.AutoExpandCanvas = value),
                 Row(Strings.TaskSettingsWindow_CanvasFillColor, CanvasFillColorPicker(options)),
+                Row(Strings.TaskSettingsWindow_EditorWindowBorderColor, WindowBorderColorPicker(options)),
                 Check(Strings.TaskSettingsWindow_ShowNotifications, () => options.ShowNotifications, value => options.ShowNotifications = value),
                 Check(Strings.TaskSettingsWindow_CompactImageEditorToolbar, () => options.CompactToolbar, value => options.CompactToolbar = value),
                 Button(Strings.TaskSettingsWindow_CustomizeToolbarWithEllipsis, () => _window.ShowImageEditorToolbarEditor(options))));
@@ -1989,6 +1990,25 @@ internal sealed class TaskSettingsPageBuilder
             if (brush is ISolidColorBrush solid)
             {
                 options.CanvasFillColor = solid.Color;
+            }
+        };
+        return picker;
+    }
+
+    private static Control WindowBorderColorPicker(ImageEditorOptions options)
+    {
+        var picker = new ShareX.ImageEditor.Presentation.Controls.ColorPickerDropdown
+        {
+            SelectedColorValue = options.WindowBorderColor,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            MinWidth = 130
+        };
+        picker.ColorChanged += (_, brush) =>
+        {
+            if (brush is ISolidColorBrush solid)
+            {
+                options.WindowBorderColor = solid.Color;
             }
         };
         return picker;
