@@ -913,6 +913,12 @@ namespace ShareX
 
         public static void PauseScreenRecording()
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSScreenRecordManager.PauseResumeRecording();
+                return;
+            }
+
             if (!OperatingSystem.IsWindows()) return;
 
             ScreenRecordManager.PauseScreenRecording();

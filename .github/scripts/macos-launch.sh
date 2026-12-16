@@ -128,6 +128,52 @@ check_recording() {
 }
 
 # check_scrolling <folder> <label>
+# check_pause <folder> <label>
+# Records a region for about six seconds, pauses for eight, records about six more and stops. The video has to be
+# about twelve seconds long, not twenty: the pause is left out. Fails nothing yet.
+check_pause() {
+    local dir="$1" label="$2" video=""
+
+    if ! command -v ffmpeg > /dev/null; then
+        echo "$label: no FFmpeg here, so a paused recording was not tried"
+        return
+    fi
+
+    touch "$dir/record-mark"
+    sleep 1
+    hand_over "$dir" -ScreenRecorder
+    sleep 8
+    swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/pause-drag.txt" 2>&1
+    sleep 6
+    hand_over "$dir" -PauseScreenRecording
+    sleep 3
+    screencapture -x "$dir/pause-paused.png"
+    sleep 5
+    hand_over "$dir" -PauseScreenRecording
+    sleep 6
+    screencapture -x "$dir/pause-resumed.png"
+    hand_over "$dir" -StopScreenRecording
+
+    for _ in $(seq 1 60); do
+        video=$(find "$shots" -name '*.mp4' -newer "$dir/record-mark" 2>/dev/null | grep -v -E -- '-part[0-9]+\.mp4$|-joined\.mp4$' | head -1)
+        if [ -n "$video" ] && ! pgrep -x ffmpeg > /dev/null; then
+            break
+        fi
+        sleep 1
+    done
+
+    grep -hs -E "Screen recording paused|Screen recording resumed|parts joined|parts could not" "$personal"/Logs/*.txt | tail -4 | sed "s/^/$label: pause: /"
+    if [ -n "$video" ]; then
+        sleep 2
+        echo "$label: pause: wrote $(basename "$video"), $(wc -c < "$video" | tr -d ' ') bytes: width, height, frames, seconds: $(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,duration -of csv=p=0 "$video" 2>&1 | tr '\n' ' ')for about 12 seconds recorded around a pause of 8"
+        cp "$video" "$dir/pause-$(basename "$video")"
+    else
+        echo "$label: pause: no file was written"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+    ls "$shots"/*/*-part*.mp4 2>/dev/null | sed "s/^/$label: pause: a part was left behind: /"
+}
+
 # Opens a long text in TextEdit, starts a scrolling capture, drags an area inside the text and says how tall the picture
 # came out. The area is 300 by 500, so anything taller was joined from more than one picture. Fails nothing yet.
 check_scrolling() {
@@ -440,6 +486,7 @@ check_capture() {
     # Screen recording, as a video and as a GIF
     check_recording "$dir" capture ScreenRecorder 200 200 600 500 "400 by 300"
     check_recording "$dir" capture ScreenRecorderGIF 200 200 500 400 "300 by 200"
+    check_pause "$dir" capture
 
     check_scrolling "$dir" capture
 

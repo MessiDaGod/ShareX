@@ -41,7 +41,7 @@ using DrawingRectangle = System.Drawing.Rectangle;
 namespace ShareX.ScreenCaptureLib;
 
 /// <summary>
-/// The bar that stays up while ShareX records the screen on macOS: a timer, Stop and Abort. It sits under the recorded
+/// The bar that stays up while ShareX records the screen on macOS: a timer, Pause, Stop and Abort. It sits under the recorded
 /// area, or over it, and only when neither has room inside it. The window ScreenRecordWindow draws on Windows, with its
 /// frame around the area, is built on Win32 and has no counterpart here yet.
 /// </summary>
@@ -53,6 +53,7 @@ public sealed class MacOSScreenRecordBar : Window
     // Units between the bar and the recorded area
     private const double Gap = 8;
 
+    public event Action? PauseRequested;
     public event Action? StopRequested;
     public event Action? AbortRequested;
 
@@ -61,11 +62,13 @@ public sealed class MacOSScreenRecordBar : Window
     private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private readonly Border _dot;
     private readonly TextBlock _text;
+    private readonly Button _pauseButton;
     private readonly Button _stopButton;
     private readonly Button _abortButton;
     private TimeSpan _countdown;
     private bool _closed;
     private bool _movedByUser;
+    private bool _started;
 
     /// <param name="area">The recorded area, in pixels.</param>
     public MacOSScreenRecordBar(DrawingRectangle area)
@@ -100,6 +103,10 @@ public sealed class MacOSScreenRecordBar : Window
             VerticalAlignment = VerticalAlignment.Center
         };
 
+        // Only once FFmpeg is recording: there is nothing to pause before that
+        _pauseButton = new Button { Content = Strings.Pause, IsEnabled = false, VerticalAlignment = VerticalAlignment.Center };
+        _pauseButton.Click += (_, _) => PauseRequested?.Invoke();
+
         _stopButton = new Button { Content = Strings.ScreenRecordForm_Stop, VerticalAlignment = VerticalAlignment.Center };
         _stopButton.Click += (_, _) => StopRequested?.Invoke();
 
@@ -113,6 +120,7 @@ public sealed class MacOSScreenRecordBar : Window
         };
         panel.Children.Add(_dot);
         panel.Children.Add(_text);
+        panel.Children.Add(_pauseButton);
         panel.Children.Add(_stopButton);
         panel.Children.Add(_abortButton);
 
@@ -157,15 +165,41 @@ public sealed class MacOSScreenRecordBar : Window
         });
     }
 
-    /// <summary>The recording has started: the dot turns red and the timer counts up.</summary>
+    /// <summary>The recording has started, or goes on after a pause: the dot turns red and the timer counts up from where it was.</summary>
     public void ShowRecording()
     {
         Post(() =>
         {
             _countdown = TimeSpan.Zero;
             _dot.Background = Brushes.Red;
-            _clock.Restart();
+
+            if (_started)
+            {
+                _clock.Start();
+            }
+            else
+            {
+                _started = true;
+                _clock.Restart();
+            }
+
+            _pauseButton.Content = Strings.Pause;
+            _pauseButton.IsEnabled = true;
             _timer.Start();
+            UpdateText();
+        });
+    }
+
+    /// <summary>The recording is paused: the timer stops where it is, and Pause becomes Resume.</summary>
+    public void ShowPaused()
+    {
+        Post(() =>
+        {
+            _timer.Stop();
+            _clock.Stop();
+            _dot.Background = Brushes.Goldenrod;
+            _pauseButton.Content = Strings.Resume;
+            _pauseButton.IsEnabled = true;
             UpdateText();
         });
     }
@@ -178,6 +212,7 @@ public sealed class MacOSScreenRecordBar : Window
             _timer.Stop();
             _clock.Stop();
             _dot.Background = Brushes.Goldenrod;
+            _pauseButton.IsEnabled = false;
             _stopButton.IsEnabled = false;
             _abortButton.IsEnabled = false;
             string encoding = Strings.ScreenRecordForm_StartRecording_Encoding___;

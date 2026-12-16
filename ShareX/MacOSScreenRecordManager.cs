@@ -26,6 +26,8 @@
 using ShareX.HelpersLib;
 using ShareX.ScreenCaptureLib;
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Threading;
@@ -37,9 +39,10 @@ using MessageBoxIcon = ShareX.AvaloniaUI.MessageBoxIcon;
 namespace ShareX
 {
     /// <summary>
-    /// Screen recording on macOS. FFmpeg records the display the area is on and cuts the area out of it. What
-    /// ScreenRecordManager does on Windows and this does not yet: sound, pause and restart, the options bar before a
-    /// recording, the frame around the recorded area, and recording without FFmpeg.
+    /// Screen recording on macOS. FFmpeg records the display the area is on and cuts the area out of it. A pause ends
+    /// FFmpeg, Resume starts it again into a file of its own, and the files are joined when the recording ends, as on
+    /// Windows. What ScreenRecordManager does on Windows and this does not yet: restart, the options bar before a
+    /// recording, and recording without FFmpeg.
     /// </summary>
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     public static class MacOSScreenRecordManager
@@ -50,6 +53,11 @@ namespace ShareX
         private static ScreenRecorder screenRecorder;
         private static volatile bool stopRequested;
         private static volatile bool abortRequested;
+        private static volatile bool pauseRequested;
+
+        // FFmpeg is recording a part of the recording; and the recording is paused between two parts
+        private static volatile bool capturing;
+        private static volatile bool paused;
 
         // Set once FFmpeg has ended the recording itself. What follows is the second pass, which runs FFmpeg again and
         // is not to be stopped: a stop there cuts the file short
@@ -81,6 +89,29 @@ namespace ShareX
             {
                 stopRequested = true;
                 stopSignal.Set();
+                screenRecorder?.StopRecording();
+            }
+        }
+
+        /// <summary>
+        /// Pauses a recording that is running and resumes one that is paused. Before FFmpeg has started there is nothing
+        /// to pause, and the second pass that makes a GIF cannot be paused.
+        /// </summary>
+        public static void PauseResumeRecording()
+        {
+            if (!IsRecording || recorded || stopRequested)
+            {
+                return;
+            }
+
+            if (paused)
+            {
+                paused = false;
+                stopSignal.Set();
+            }
+            else if (capturing && !pauseRequested)
+            {
+                pauseRequested = true;
                 screenRecorder?.StopRecording();
             }
         }
@@ -172,6 +203,9 @@ namespace ShareX
             IsRecording = true;
             stopRequested = false;
             abortRequested = false;
+            pauseRequested = false;
+            capturing = false;
+            paused = false;
             recorded = false;
             stopSignal.Reset();
             ApplicationState.Settings.ScreenRecordRegion = area;
@@ -180,6 +214,7 @@ namespace ShareX
             frame.Show();
 
             MacOSScreenRecordBar bar = new MacOSScreenRecordBar(area);
+            bar.PauseRequested += PauseResumeRecording;
             bar.StopRequested += StopRecording;
             bar.AbortRequested += AbortRecording;
             bar.Show();
@@ -269,50 +304,129 @@ namespace ShareX
                 return null;
             }
 
-            ScreenRecordingOptions options = new ScreenRecordingOptions()
-            {
-                IsRecording = true,
-                IsLossless = twoPass,
-                FFmpeg = ffmpegOptions,
-                FPS = fps,
-                Duration = settings.ScreenRecordFixedDuration ? settings.ScreenRecordDuration : 0,
-                OutputPath = path,
-                CaptureArea = area,
-                DrawCursor = settings.ScreenRecordShowCursor
-            };
+            float duration = settings.ScreenRecordFixedDuration ? settings.ScreenRecordDuration : 0;
+            Stopwatch recordedTime = new Stopwatch();
+            List<string> parts = new List<string>();
+            List<ScreenRecorder> recorders = new List<ScreenRecorder>();
+            ScreenRecorder recorder = null;
 
-            ScreenRecorder recorder = new ScreenRecorder(ScreenRecordOutput.FFmpeg, options, null, area);
-            recorder.RecordingStarted += () =>
+            try
             {
-                // The recorder says this for the second pass as well, which starts FFmpeg again
-                if (recorded)
+                while (!stopRequested)
                 {
-                    return;
+                    // Each part goes into a file of its own: the first into the recording's own file, the next beside it
+                    string partPath = parts.Count == 0 ? path : FileHelpers.AppendTextToFileName(path, "-part" + (parts.Count + 1));
+                    FileHelpers.DeleteFile(partPath);
+
+                    ScreenRecordingOptions options = new ScreenRecordingOptions()
+                    {
+                        IsRecording = true,
+                        IsLossless = twoPass,
+                        FFmpeg = ffmpegOptions,
+                        FPS = fps,
+                        // A fixed length is the length of the whole recording, pauses left out
+                        Duration = duration > 0 ? Math.Max(0.1f, duration - (float)recordedTime.Elapsed.TotalSeconds) : 0,
+                        OutputPath = partPath,
+                        CaptureArea = area,
+                        DrawCursor = settings.ScreenRecordShowCursor
+                    };
+
+                    ScreenRecorder part = new ScreenRecorder(ScreenRecordOutput.FFmpeg, options, null, area);
+                    part.RecordingStarted += () =>
+                    {
+                        // The recorder says this for the second pass as well, which starts FFmpeg again
+                        if (recorded)
+                        {
+                            return;
+                        }
+
+                        capturing = true;
+                        recordedTime.Start();
+                        bar.ShowRecording();
+                        frame.SetColor(Avalonia.Media.Colors.Red);
+
+                        // Asked to stop or to pause while FFmpeg was still starting, when there was nothing yet to tell
+                        if (stopRequested || pauseRequested)
+                        {
+                            part.StopRecording();
+                        }
+                    };
+                    part.EncodingProgressChanged += bar.ShowEncoding;
+                    recorders.Add(part);
+                    recorder = part;
+                    screenRecorder = part;
+
+                    // Returns when FFmpeg has ended
+                    part.StartRecording();
+
+                    capturing = false;
+                    recordedTime.Stop();
+
+                    if (File.Exists(partPath) && new FileInfo(partPath).Length > 0)
+                    {
+                        parts.Add(partPath);
+                    }
+                    else
+                    {
+                        FileHelpers.DeleteFile(partPath);
+                    }
+
+                    bool pause = pauseRequested;
+                    pauseRequested = false;
+
+                    // FFmpeg ended by itself: the fixed length was reached, or it failed
+                    if (!pause || stopRequested || abortRequested || (duration > 0 && recordedTime.Elapsed.TotalSeconds >= duration - 0.1))
+                    {
+                        break;
+                    }
+
+                    stopSignal.Reset();
+                    paused = true;
+                    bar.ShowPaused();
+                    frame.SetColor(Avalonia.Media.Colors.Goldenrod);
+                    DebugHelper.WriteLine($"Screen recording paused after {recordedTime.Elapsed.TotalSeconds:0.0} seconds.");
+
+                    while (paused && !stopRequested)
+                    {
+                        stopSignal.Wait(500);
+                    }
+
+                    paused = false;
+
+                    if (!stopRequested)
+                    {
+                        DebugHelper.WriteLine("Screen recording resumed.");
+                    }
                 }
-
-                bar.ShowRecording();
-                frame.SetColor(Avalonia.Media.Colors.Red);
-
-                // Asked to stop while FFmpeg was still starting, when there was nothing yet to tell
-                if (stopRequested)
-                {
-                    recorder.StopRecording();
-                }
-            };
-            recorder.EncodingProgressChanged += bar.ShowEncoding;
-            screenRecorder = recorder;
-
-            if (!stopRequested)
+            }
+            finally
             {
-                // Returns when FFmpeg has ended
-                recorder.StartRecording();
+                recorded = true;
+                capturing = false;
+                paused = false;
+
+                foreach (ScreenRecorder part in recorders)
+                {
+                    if (part != recorder)
+                    {
+                        part.Dispose();
+                    }
+                }
             }
 
-            recorded = true;
-
-            if (abortRequested || !File.Exists(path))
+            if (abortRequested || parts.Count == 0)
             {
+                foreach (string part in parts)
+                {
+                    FileHelpers.DeleteFile(part);
+                }
+
                 FileHelpers.DeleteFile(path);
+                return null;
+            }
+
+            if (parts.Count > 1 && !JoinParts(parts, path, ffmpegOptions))
+            {
                 return null;
             }
 
@@ -326,6 +440,30 @@ namespace ShareX
             }
 
             return path;
+        }
+
+        // The parts of a paused recording joined into the first part's file, without encoding them again. False when that failed,
+        // and then the parts are left where they are
+        private static bool JoinParts(List<string> parts, string path, FFmpegOptions ffmpegOptions)
+        {
+            string joined = FileHelpers.AppendTextToFileName(path, "-joined");
+            FileHelpers.DeleteFile(joined);
+
+            using (FFmpegCLIManager ffmpeg = new FFmpegCLIManager(ffmpegOptions.FFmpegPath))
+            {
+                ffmpeg.ShowError = true;
+                ffmpeg.ConcatenateVideos(parts.ToArray(), joined, true);
+            }
+
+            if (!File.Exists(joined))
+            {
+                DebugHelper.WriteLine($"Screen recording: the {parts.Count} parts could not be joined.");
+                return false;
+            }
+
+            File.Move(joined, path, true);
+            DebugHelper.WriteLine($"Screen recording: {parts.Count} parts joined.");
+            return true;
         }
 
         private static string Encode(ScreenRecorder recorder, string input, TaskMetadata metadata, TaskSettings taskSettings)
