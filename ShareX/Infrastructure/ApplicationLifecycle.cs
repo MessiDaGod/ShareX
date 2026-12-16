@@ -60,6 +60,13 @@ internal static class ApplicationLifecycle
         {
             hotkeyHost.ExitApplication();
         }
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // When macOS is logging out or shutting down, the process ends once this returns and never gets back to
+            // Program.Main, so the settings are saved here. A second call does nothing.
+            CloseSequence();
+        }
     }
 
     internal static void OnHotkeyHostClosed()

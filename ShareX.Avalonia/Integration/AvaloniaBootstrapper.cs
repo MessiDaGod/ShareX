@@ -26,6 +26,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Input;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
@@ -40,6 +41,11 @@ public sealed class ShareXAvaloniaApplication : Application
     {
         // The name macOS shows in the menu bar and the Dock
         Name = "ShareX";
+
+        if (OperatingSystem.IsMacOS())
+        {
+            NativeMenu.SetMenu(this, CreateApplicationMenu());
+        }
 
         Uri baseUri = new Uri("avares://ShareX.Avalonia/");
         Resources.MergedDictionaries.Add(new ResourceInclude(baseUri)
@@ -57,6 +63,23 @@ public sealed class ShareXAvaloniaApplication : Application
         });
 
         MenuItem.SubmenuOpenedEvent.AddClassHandler<MenuItem>((item, _) => item.Resources["FlyoutThemeMaxWidth"] = double.PositiveInfinity);
+    }
+
+    // The top of the ShareX menu in the macOS menu bar. Avalonia puts Services, Hide and Quit under it, and with no
+    // menu of ours it puts About Avalonia first.
+    private static NativeMenu CreateApplicationMenu()
+    {
+        NativeMenuItem about = new("About ShareX");
+        about.Click += (_, _) => AvaloniaBootstrapper.RaiseAboutRequested();
+
+        NativeMenuItem settings = new("Settings\u2026") { Gesture = new KeyGesture(Key.OemComma, KeyModifiers.Meta) };
+        settings.Click += (_, _) => AvaloniaBootstrapper.RaiseSettingsRequested();
+
+        NativeMenu menu = new();
+        menu.Items.Add(about);
+        menu.Items.Add(new NativeMenuItemSeparator());
+        menu.Items.Add(settings);
+        return menu;
     }
 
     public override void OnFrameworkInitializationCompleted()
@@ -77,6 +100,20 @@ public static class AvaloniaBootstrapper
     private static ClassicDesktopStyleApplicationLifetime? _desktopLifetime;
     private static string[]? _args;
     private static int _shutdownStarted;
+
+    /// <summary>
+    /// About ShareX was chosen in the ShareX menu of the macOS menu bar.
+    /// </summary>
+    public static event Action? AboutRequested;
+
+    /// <summary>
+    /// Settings was chosen in the ShareX menu of the macOS menu bar.
+    /// </summary>
+    public static event Action? SettingsRequested;
+
+    internal static void RaiseAboutRequested() => AboutRequested?.Invoke();
+
+    internal static void RaiseSettingsRequested() => SettingsRequested?.Invoke();
 
     public static void Initialize(string[] args, Func<Task> startup, Action shutdown)
     {

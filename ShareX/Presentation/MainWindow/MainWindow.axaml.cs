@@ -2564,6 +2564,13 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
+        if (!_allowClose && OperatingSystem.IsMacOS() && e.CloseReason == WindowCloseReason.OSShutdown)
+        {
+            // macOS is logging out, restarting or shutting down, and a window that hides itself in place of closing
+            // stops that
+            _allowClose = true;
+        }
+
         if (!_allowClose && ApplicationState.Settings.ShowTray)
         {
             e.Cancel = true;

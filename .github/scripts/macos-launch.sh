@@ -5,6 +5,8 @@
 #   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture.
 #                A hotkey is pressed, a region is dragged and recorded, a long text is captured while it scrolls and
 #                the mouse highlighter is switched on as well, and what each did is reported
+#   menu         started with -silent: a click on the Dock icon has to bring the main window up, the ShareX menu in the
+#                menu bar has to hold About ShareX and Settings, and Quit in it has to end the app. Fails nothing yet
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
@@ -128,13 +130,18 @@ check_recording() {
 # Opens a long text in TextEdit, starts a scrolling capture, drags an area inside the text and says how tall the picture
 # came out. The area is 300 by 500, so anything taller was joined from more than one picture. Fails nothing yet.
 check_scrolling() {
-    local dir="$1" label="$2" line
+    local dir="$1" label="$2" line editor
 
     seq 1 400 | sed 's/$/ a line of the long text that the scrolling capture scrolls through/' > "$dir/long.txt"
     open -a TextEdit "$dir/long.txt"
     sleep 6
-    osascript -e 'tell application "TextEdit" to set bounds of front window to {0, 40, 380, 700}' 2>> "$dir/keys.txt"
+    # Through System Events: TextEdit itself does not answer a script here, and waiting for it takes two minutes
+    osascript -e 'with timeout of 15 seconds' \
+        -e 'tell application "System Events" to tell (first process whose name is "TextEdit")' \
+        -e 'set position of window 1 to {0, 40}' -e 'set size of window 1 to {380, 660}' \
+        -e 'end tell' -e 'end timeout' 2>> "$dir/keys.txt"
     sleep 2
+    echo "$label: the long text's window is at: $(osascript -e 'tell application "System Events" to get {position, size} of window 1 of (first process whose name is "TextEdit")' 2>&1 | head -c 80)"
     hand_over "$dir" -ScrollingCapture
     sleep 8
     screencapture -x "$dir/scrolling-open.png"
@@ -154,7 +161,11 @@ check_scrolling() {
         echo "$label: the scrolling capture did not end in two minutes"
         osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
     fi
-    osascript -e 'tell application "TextEdit" to quit saving no' 2>> "$dir/keys.txt"
+    editor=$(osascript -e 'tell application "System Events" to get unix id of (first process whose name is "TextEdit")' 2>> "$dir/keys.txt")
+    case "$editor" in
+        ''|*[!0-9]*) ;;
+        *) kill "$editor" 2>/dev/null ;;
+    esac
 }
 
 # check_highlighter <folder> <label>
@@ -213,6 +224,52 @@ check_tools() {
 
     echo "$label: tools: the log gained $(tail -n +"$((lines + 1))" "$log" | grep -c "Exception") exceptions:"
     tail -n +"$((lines + 1))" "$log" | grep -A 4 "Exception" | cut -c1-300 | head -60
+}
+
+# check_menu <folder>: runs while the app started with -silent is up, and ends it
+check_menu() {
+    local dir="$1" pid menu
+
+    pid=$(osascript -e 'tell application "System Events" to get unix id of (first process whose name is "ShareX")' 2>> "$dir/keys.txt")
+    menu='menu 1 of menu bar item 2 of menu bar 1 of (first process whose name is "ShareX")'
+    echo "menu: started silent: windows: $(window_names)"
+
+    # The Dock icon, which has to bring the main window up
+    osascript -e 'tell application "System Events" to click UI element "ShareX" of list 1 of (first process whose name is "Dock")' >> "$dir/keys.txt" 2>&1
+    sleep 5
+    echo "menu: after a click on the Dock icon: windows: $(window_names)"
+
+    osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "ShareX") to true' 2>> "$dir/keys.txt"
+    sleep 2
+    echo "menu: the ShareX menu holds: $(osascript -e "tell application \"System Events\" to get name of every menu item of $menu" 2>&1 | head -c 400)"
+
+    osascript -e "tell application \"System Events\" to click menu item 1 of $menu" >> "$dir/keys.txt" 2>&1
+    sleep 5
+    echo "menu: after the first item: windows: $(window_names)"
+    screencapture -x "$dir/menu-about.png"
+
+    osascript -e "tell application \"System Events\" to click menu item 3 of $menu" >> "$dir/keys.txt" 2>&1
+    sleep 6
+    echo "menu: after the third item: windows: $(window_names)"
+    screencapture -x "$dir/menu-settings.png"
+
+    osascript -e "tell application \"System Events\" to click (last menu item of $menu)" >> "$dir/keys.txt" 2>&1
+    case "$pid" in
+        ''|*[!0-9]*)
+            echo "menu: the app was not found, so Quit was not checked: $pid"
+            return
+            ;;
+    esac
+    for _ in $(seq 1 30); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "menu: Quit left the app running: windows: $(window_names)"
+    else
+        echo "menu: Quit ended the app. Its log ends: $(tail -n 2 "$personal"/Logs/*.txt | tr '\n' ' ' | cut -c1-200)"
+        echo "menu: the settings file was written: $(ls -l "$personal/ApplicationConfig.json" 2>&1 | cut -c1-160)"
+    fi
 }
 
 # Runs while the app is up beside a second display of two pixels to a point
@@ -458,6 +515,13 @@ rm -rf "$shots"
 check=check_capture
 launch capture "Startup time:" -PrintScreen
 check=""
+
+# Nothing in this start fails the check yet either
+failed_before=$failed
+check=check_menu
+launch menu "Startup time:" -silent
+check=""
+failed=$failed_before
 
 # One more start beside a second display. Nothing in it fails the check yet: no person has seen the app on one.
 helper="$out/virtual-display"

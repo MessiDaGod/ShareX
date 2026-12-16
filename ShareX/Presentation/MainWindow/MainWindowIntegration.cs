@@ -88,6 +88,14 @@ public static class MainWindowIntegration
     {
         RunOnUiThread(() =>
         {
+            if (_window == null && _trayIconService != null && OperatingSystem.IsMacOS() && !ApplicationLifecycle.IsClosing)
+            {
+                // macOS closed the main window for a log out that another window then stopped
+                _trayIconService.Visible = ApplicationState.Settings.ShowTray;
+                Initialize(_trayIconService, true);
+                return;
+            }
+
             _window?.ShowAndActivate();
             _isVisible = _window?.IsVisible == true;
         });
