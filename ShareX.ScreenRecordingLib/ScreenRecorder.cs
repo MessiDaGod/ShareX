@@ -33,6 +33,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.ScreenRecordingLib;
 
 /// <summary>A single native recording session. Prepare during a countdown to remove setup from StartAsync.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class ScreenRecorder : IDisposable, IAsyncDisposable
 {
     private readonly RecordingOptions options;

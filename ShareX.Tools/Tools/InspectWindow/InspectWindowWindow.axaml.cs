@@ -33,6 +33,7 @@ using ShareX.AvaloniaUI.Theming;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class InspectWindowWindow : Window
 {
     private readonly InspectWindowViewModel _viewModel = new();

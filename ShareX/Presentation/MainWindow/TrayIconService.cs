@@ -57,13 +57,13 @@ internal sealed class DesktopTrayIconService : ITrayIconService
 
     public bool Visible
     {
-        get => _windowsIcon?.Visible ?? _avaloniaIcon!.IsVisible;
-        set { if (_windowsIcon != null) _windowsIcon.Visible = value; else _avaloniaIcon!.IsVisible = value; }
+        get => OperatingSystem.IsWindows() && _windowsIcon != null ? _windowsIcon.Visible : _avaloniaIcon!.IsVisible;
+        set { if (OperatingSystem.IsWindows() && _windowsIcon != null) _windowsIcon.Visible = value; else _avaloniaIcon!.IsVisible = value; }
     }
     public string ToolTipText
     {
-        get => _windowsIcon?.ToolTipText ?? _avaloniaIcon!.ToolTipText ?? string.Empty;
-        set { if (_windowsIcon != null) _windowsIcon.ToolTipText = value; else _avaloniaIcon!.ToolTipText = value; }
+        get => (OperatingSystem.IsWindows() && _windowsIcon != null ? _windowsIcon.ToolTipText : _avaloniaIcon!.ToolTipText) ?? string.Empty;
+        set { if (OperatingSystem.IsWindows() && _windowsIcon != null) _windowsIcon.ToolTipText = value; else _avaloniaIcon!.ToolTipText = value; }
     }
 
     public DesktopTrayIconService(IHotkeyHost host, byte[] icon, string text, bool visible)
@@ -94,7 +94,7 @@ internal sealed class DesktopTrayIconService : ITrayIconService
 
     public void SetIcon(byte[] bytes)
     {
-        if (_windowsIcon != null) _windowsIcon.SetIcon(bytes);
+        if (OperatingSystem.IsWindows() && _windowsIcon != null) _windowsIcon.SetIcon(bytes);
         else
         {
             using MemoryStream stream = new(bytes, writable: false);
@@ -191,7 +191,7 @@ internal sealed class DesktopTrayIconService : ITrayIconService
         _disposed = true;
         _singleClickTimer.Stop();
         _singleClickTimer.Tick -= OnSingleClickTimerTick;
-        if (_windowsIcon != null)
+        if (OperatingSystem.IsWindows() && _windowsIcon != null)
         {
             _windowsIcon.MouseDown -= OnMouseDown;
             _windowsIcon.MouseUp -= OnMouseUp;

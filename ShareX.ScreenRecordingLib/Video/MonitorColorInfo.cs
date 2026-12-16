@@ -31,6 +31,7 @@ namespace ShareX.ScreenRecordingLib.Video;
 
 /// <param name="SdrWhiteScale">SDR white in scRGB units (1.0 = 80 nits), from the Windows "SDR content brightness" setting.</param>
 /// <param name="PeakNits">Peak luminance reported by the display.</param>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal readonly record struct MonitorColorInfo(bool IsHdr, float SdrWhiteScale, float PeakNits)
 {
     private const float ScRgbNits = 80f;

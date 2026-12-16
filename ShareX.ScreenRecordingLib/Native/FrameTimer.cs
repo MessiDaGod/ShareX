@@ -28,6 +28,7 @@ using System.ComponentModel;
 namespace ShareX.ScreenRecordingLib.Native;
 
 /// <summary>Windows 11 high-resolution deadlines without changing system-wide timer resolution.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed unsafe class FrameTimer : WaitHandle
 {
     public FrameTimer()

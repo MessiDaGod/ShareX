@@ -36,6 +36,7 @@ using DrawingRectangle = System.Drawing.Rectangle;
 
 namespace ShareX.ScreenCaptureLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class ScrollingCaptureRegionWindow : Window
 {
     private const int BorderPixels = 1;

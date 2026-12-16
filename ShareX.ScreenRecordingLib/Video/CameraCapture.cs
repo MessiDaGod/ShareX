@@ -31,6 +31,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.ScreenRecordingLib.Video;
 
 /// <summary>Asynchronous camera capture with one pending frame. The recording worker never waits for it.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class CameraCapture : IDisposable
 {
     private readonly object sync = new();

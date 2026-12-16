@@ -66,10 +66,9 @@ namespace ShareX.ScreenCaptureLib
                     cts.CancelAfter(Timeout);
                 }
 
-                [System.Runtime.Versioning.SupportedOSPlatform("windows")]
                 bool EvalWindow(IntPtr hWnd, IntPtr _)
                 {
-                    return CheckHandle(hWnd, null);
+                    return OperatingSystem.IsWindows() && CheckHandle(hWnd, null);
                 }
 
                 NativeMethods.EnumWindows(EvalWindow, IntPtr.Zero);

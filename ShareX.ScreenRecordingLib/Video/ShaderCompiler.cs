@@ -29,6 +29,7 @@ using Vortice.Direct3D;
 
 namespace ShareX.ScreenRecordingLib.Video;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class ShaderCompiler
 {
     /// <summary>Compiles HLSL with Windows' built-in compiler, so no shader build step or redistributable is needed.</summary>

@@ -32,6 +32,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.ScreenRecordingLib.Video;
 
 /// <summary>Textures are returned by IMFTrackedSample only after the encoder releases the sample.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class VideoTexturePool : IDisposable
 {
     internal sealed class Slot : IDisposable

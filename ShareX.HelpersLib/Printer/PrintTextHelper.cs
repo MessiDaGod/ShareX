@@ -31,6 +31,7 @@ using System.Text;
 
 namespace ShareX.HelpersLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class PrintTextHelper
 {
     private string text = "";

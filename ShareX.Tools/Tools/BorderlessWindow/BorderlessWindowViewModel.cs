@@ -29,6 +29,7 @@ using System.Collections.ObjectModel;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed partial class BorderlessWindowViewModel : ViewModelBase, IDisposable
 {
     private readonly BorderlessWindowSettings _options;

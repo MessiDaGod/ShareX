@@ -43,6 +43,7 @@ internal static unsafe class SourceReaderOperations
     }
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class SourceReaderCallback : ComObject, IMFSourceReaderCallback
 {
     private readonly NativeCallback callback;

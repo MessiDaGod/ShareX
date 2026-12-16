@@ -53,6 +53,7 @@ public static class ToolsIntegration
         Show(() => new BackgroundRemoverWindow(modelsFolder, options));
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static void ShowBorderlessWindow(
         BorderlessWindowSettings options,
         Func<string, bool, bool> toggleWindow,
@@ -104,6 +105,7 @@ public static class ToolsIntegration
         Show(() => new ImageComparerWindow());
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static void ShowInspectWindowWindow()
     {
         Show(() => new InspectWindowWindow());
@@ -251,11 +253,13 @@ public static class ToolsIntegration
         Show(() => new VideoConverterWindow(options, handler, inputFilePath));
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static void ShowVideoPlayerWindow(string? inputFilePath = null)
     {
         Show(() => new VideoPlayerWindow(inputFilePath));
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static void ShowVideoTrimmerWindow(string ffmpegPath, string? inputFilePath = null,
         Action? playNotificationSound = null, Func<string?>? resolveFFmpegPath = null)
     {

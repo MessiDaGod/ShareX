@@ -56,6 +56,7 @@ public sealed class InspectWindowListItem : IDisposable
     public override string ToString() => Title;
 }
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public static class InspectWindowService
 {
     private const uint GA_ROOT = 2;

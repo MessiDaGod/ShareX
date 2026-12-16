@@ -48,6 +48,7 @@ using DrawingRectangle = System.Drawing.Rectangle;
 
 namespace ShareX.ScreenCaptureLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class ScreenRecordWindow : Window, IDisposable
 {
     // Thickness of the frame around the recorded area, in screen pixels. Each side sits just outside the area, unless

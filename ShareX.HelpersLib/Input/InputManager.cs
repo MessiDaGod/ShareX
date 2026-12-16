@@ -31,6 +31,7 @@ using System.Text;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public class InputManager
     {
         public List<INPUT> InputList { get; private set; }

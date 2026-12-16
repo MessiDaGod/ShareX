@@ -34,6 +34,7 @@ namespace ShareX.Tools;
 
 public sealed record InspectWindowProperty(string Name, string Value, bool IsMultiline = false);
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed partial class InspectWindowViewModel : ViewModelBase, IDisposable
 {
     private WindowInfo? _selectedWindow;

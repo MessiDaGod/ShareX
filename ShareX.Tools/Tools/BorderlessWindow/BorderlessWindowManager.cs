@@ -29,6 +29,7 @@ using System.Drawing;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public static class BorderlessWindowManager
 {
     private static readonly ConcurrentDictionary<IntPtr, BorderlessWindowInfo> BorderlessWindows = new();

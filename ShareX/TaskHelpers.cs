@@ -65,6 +65,26 @@ namespace ShareX
 {
     public static class TaskHelpers
     {
+        /// <summary>
+        /// True on Windows. On another system it says that the tool is not there yet and returns false. It stands in front of
+        /// the tools that still rest on Windows system calls.
+        /// </summary>
+        [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+        internal static bool IsWindowsOrTell(string tool)
+        {
+            if (OperatingSystem.IsWindows()) return true;
+
+            DebugHelper.WriteLine("Not available on this system yet: " + tool);
+            ShowNotificationTip(tool + " is not available on macOS yet.");
+            return false;
+        }
+
+        [System.Runtime.Versioning.SupportedOSPlatformGuard("windows")]
+        private static bool IsWindowsOrTell(HotkeyType job)
+        {
+            return IsWindowsOrTell(job.GetLocalizedDescription());
+        }
+
         public static async Task ExecuteJob(HotkeyType job, string filePath = null)
         {
             await ExecuteJob(ApplicationState.DefaultTaskSettings, job, filePath);
@@ -205,6 +225,7 @@ namespace ShareX
                     OpenClassicRuler(safeTaskSettings);
                     break;
                 case HotkeyType.MouseHighlighter:
+                    if (!IsWindowsOrTell(job)) break;
                     MouseHighlighterManager.Toggle(safeTaskSettings.ToolsSettingsReference.MouseHighlighterOptions);
                     break;
                 case HotkeyType.PinToScreen:
@@ -735,6 +756,8 @@ namespace ShareX
 
         public static void PrintImage(Image img)
         {
+            if (!IsWindowsOrTell("Printing")) return;
+
             if (ApplicationState.Settings.DontShowPrintSettingsDialog)
             {
                 using (PrintHelper printHelper = new PrintHelper(img))
@@ -862,6 +885,8 @@ namespace ShareX
 
         public static void StartScreenRecording(ScreenRecordOutput outputType, ScreenRecordStartMethod startMethod, TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(outputType == ScreenRecordOutput.GIF ? HotkeyType.ScreenRecorderGIF : HotkeyType.ScreenRecorder)) return;
+
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
 
             ScreenRecordManager.StartStopRecording(outputType, startMethod, taskSettings);
@@ -869,21 +894,29 @@ namespace ShareX
 
         public static void StopScreenRecording()
         {
+            if (!OperatingSystem.IsWindows()) return;
+
             ScreenRecordManager.StopRecording();
         }
 
         public static void PauseScreenRecording()
         {
+            if (!OperatingSystem.IsWindows()) return;
+
             ScreenRecordManager.PauseScreenRecording();
         }
 
         public static void AbortScreenRecording()
         {
+            if (!OperatingSystem.IsWindows()) return;
+
             ScreenRecordManager.AbortRecording();
         }
 
         public static async Task OpenScrollingCapture(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.ScrollingCapture)) return;
+
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
 
             await ScrollingCaptureWindowIntegration.StartStopAsync(taskSettings.CaptureSettingsReference.ScrollingCaptureOptions,
@@ -1315,11 +1348,15 @@ namespace ShareX
 
         public static void OpenVideoPlayer(string inputFilePath = null)
         {
+            if (!IsWindowsOrTell("The video player")) return;
+
             ToolsIntegration.ShowVideoPlayerWindow(inputFilePath);
         }
 
         public static void OpenVideoTrimmer(TaskSettings taskSettings = null, string inputFilePath = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.VideoTrimmer)) return;
+
             taskSettings ??= TaskSettings.GetDefaultTaskSettings();
             ToolsIntegration.ShowVideoTrimmerWindow(
                 taskSettings.CaptureSettings.FFmpegOptions.FFmpegPath,
@@ -1355,6 +1392,8 @@ namespace ShareX
 
         public static void OpenBorderlessWindow(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.BorderlessWindow)) return;
+
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
 
             BorderlessWindowSettings settings = taskSettings.ToolsSettingsReference.BorderlessWindowSettings;
@@ -1367,6 +1406,8 @@ namespace ShareX
 
         public static void MakeActiveWindowBorderless(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.ActiveWindowBorderless)) return;
+
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
 
             try
@@ -1388,6 +1429,8 @@ namespace ShareX
 
         public static void MakeActiveWindowTopMost(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.ActiveWindowTopMost)) return;
+
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
 
             try
@@ -1410,6 +1453,8 @@ namespace ShareX
 
         public static void OpenInspectWindow()
         {
+            if (!IsWindowsOrTell(HotkeyType.InspectWindow)) return;
+
             ToolsIntegration.ShowInspectWindowWindow();
         }
 
@@ -2007,6 +2052,8 @@ namespace ShareX
 
         public static void OpenMouseHighlighter(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.MouseHighlighter)) return;
+
             taskSettings ??= ApplicationState.DefaultTaskSettings;
             ToolsIntegration.ShowMouseHighlighterWindow(taskSettings.ToolsSettingsReference.MouseHighlighterOptions,
                 () => SettingManager.SaveApplicationConfigAsync());

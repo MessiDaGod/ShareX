@@ -878,6 +878,8 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
     {
         InvokeOnMainThread(() =>
         {
+            if (!TaskHelpers.IsWindowsOrTell("Printing")) return;
+
             using Image image = TaskHelpers.GetScreenshot().CaptureActiveMonitor();
             PrintWindowIntegration.Show(image, Settings.PrintSettings, true, owner);
         });

@@ -34,6 +34,7 @@ using DrawingImage = SkiaSharp.SKBitmap;
 
 namespace ShareX.HelpersLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public static class PrintWindowIntegration
 {
     public static void Show(DrawingImage image, PrintSettings settings, bool previewOnly = false, Window? owner = null)

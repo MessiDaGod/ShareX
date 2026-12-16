@@ -112,7 +112,7 @@ public static class ImageIO
     /// <summary>Fallback decoder (GDI+) that also handles TIFF.</summary>
     private static SKBitmap? DecodeWithSystemDrawing(string path)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1)) return null;
         try
         {
             using System.Drawing.Image image = System.Drawing.Image.FromFile(path);
@@ -217,7 +217,7 @@ public static class ImageIO
 
     private static void SaveTiff(SKBitmap bitmap, Stream stream)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException(Strings.ImageIO_TiffRequiresWindows);
+        if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1)) throw new PlatformNotSupportedException(Strings.ImageIO_TiffRequiresWindows);
         using MemoryStream png = new();
         bitmap.Save(png, SKEncodedImageFormat.Png);
         png.Position = 0;

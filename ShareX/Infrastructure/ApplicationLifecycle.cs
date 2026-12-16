@@ -161,7 +161,7 @@ internal static class ApplicationLifecycle
             return;
         }
 
-        if (ScreenRecordManager.IsRecording)
+        if (OperatingSystem.IsWindows() && ScreenRecordManager.IsRecording)
         {
             if (MessageBox.Show(Strings.ShareXCannotBeClosedWhileScreenRecordingIsActive, ApplicationInfo.Name,
                 MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)

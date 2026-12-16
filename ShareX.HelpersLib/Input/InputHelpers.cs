@@ -27,6 +27,7 @@ using System.Drawing;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static class InputHelpers
     {
         public static bool SendKeyDown(VirtualKeyCode keyCode)

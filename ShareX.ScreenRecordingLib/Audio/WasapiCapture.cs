@@ -30,6 +30,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.ScreenRecordingLib.Audio;
 
 /// <summary>WASAPI shared-mode loopback and microphone capture, on a dedicated event-driven MTA thread.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed unsafe class WasapiCapture : IDisposable
 {
     private sealed class Endpoint : IDisposable

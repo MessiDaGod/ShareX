@@ -42,6 +42,7 @@ using WindowState = Avalonia.Controls.WindowState;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class VideoPlayerWindow : Window
 {
     private readonly VideoPlayerViewModel _viewModel;

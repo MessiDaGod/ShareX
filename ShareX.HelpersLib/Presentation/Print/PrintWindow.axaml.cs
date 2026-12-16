@@ -33,6 +33,7 @@ using DrawingImage = SkiaSharp.SKBitmap;
 
 namespace ShareX.HelpersLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class PrintWindow : Window
 {
     private PrintHelper? _printHelper;

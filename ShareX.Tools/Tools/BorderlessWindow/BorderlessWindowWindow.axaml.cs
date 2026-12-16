@@ -29,6 +29,7 @@ using ShareX.AvaloniaUI.Theming;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class BorderlessWindowWindow : Window
 {
     private readonly BorderlessWindowViewModel _viewModel;

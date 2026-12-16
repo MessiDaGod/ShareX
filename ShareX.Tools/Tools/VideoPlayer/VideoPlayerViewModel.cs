@@ -29,6 +29,7 @@ using ShareX.Tools.Localization;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed partial class VideoPlayerViewModel : ViewModelBase, IDisposable
 {
     private readonly WindowsMediaPlayer _player;

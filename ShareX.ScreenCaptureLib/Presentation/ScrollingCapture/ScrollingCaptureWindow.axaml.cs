@@ -41,6 +41,7 @@ using ImageFormat = SkiaSharp.SKEncodedImageFormat;
 
 namespace ShareX.ScreenCaptureLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class ScrollingCaptureWindow : Window
 {
     private static readonly Cursor PanCursor = new(StandardCursorType.SizeAll);

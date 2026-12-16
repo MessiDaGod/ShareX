@@ -48,6 +48,7 @@ using DrawingRectangle = System.Drawing.Rectangle;
 
 namespace ShareX;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal partial class ScreenRecorderBarWindow : Window
 {
     private const string StartRecordingLabel = "Start recording";

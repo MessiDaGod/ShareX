@@ -34,6 +34,9 @@ namespace ShareX.Tools;
 
 public sealed record AnimatedGifTrimmerThumbnail(double Position, Bitmap Image);
 
+// FormatTime and TryParseTime only turn a time into text and back. They live in the video trimmer's view model, which is
+// marked for Windows because of its player, so the analyzer's platform check is switched off for the calls to them here.
+#pragma warning disable CA1416
 public sealed partial class AnimatedGifTrimmerViewModel : ViewModelBase, IDisposable
 {
     private readonly Action? _playNotificationSound;

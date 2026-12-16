@@ -28,6 +28,7 @@ using System.Drawing;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class BorderlessWindowInfo
 {
     public Rectangle Rectangle { get; }

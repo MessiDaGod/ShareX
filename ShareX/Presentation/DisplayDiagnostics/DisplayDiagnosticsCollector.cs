@@ -62,6 +62,7 @@ internal sealed class DisplayDiagnosticsResult
 /// Collects everything needed to diagnose multi-monitor and scaling problems into one plain text report. The report stays in
 /// English on purpose: it is written for the people who read bug reports, whatever language ShareX is shown in.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class DisplayDiagnosticsCollector
 {
     private const int LabelWidth = 30;

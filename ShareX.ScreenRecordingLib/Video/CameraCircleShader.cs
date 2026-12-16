@@ -32,6 +32,7 @@ using Vortice.Mathematics;
 namespace ShareX.ScreenRecordingLib.Video;
 
 /// <summary>Blends a circular camera image into a small screen tile without CPU pixel processing.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class CameraCircleShader : IDisposable
 {
     private const string Source = """

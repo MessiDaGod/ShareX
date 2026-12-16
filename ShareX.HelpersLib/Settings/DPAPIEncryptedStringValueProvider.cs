@@ -43,7 +43,7 @@ namespace ShareX.HelpersLib
         {
             string value = (string)targetProperty.GetValue(target);
 
-            if (!string.IsNullOrEmpty(value))
+            if (!string.IsNullOrEmpty(value) && System.OperatingSystem.IsWindows())
             {
                 try
                 {
@@ -66,7 +66,7 @@ namespace ShareX.HelpersLib
                 try
                 {
                     string encryptedString = text.Substring(encryptedTag.Length);
-                    text = DPAPI.Decrypt(encryptedString);
+                    text = System.OperatingSystem.IsWindows() ? DPAPI.Decrypt(encryptedString) : null;
                 }
                 catch
                 {

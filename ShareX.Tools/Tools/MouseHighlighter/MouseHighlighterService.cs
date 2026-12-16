@@ -42,6 +42,7 @@ internal sealed class MouseHighlight
 
 // Animation state stays on the Avalonia UI thread. The mouse hook has its own
 // message loop and only communicates through the nonblocking input buffer.
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class MouseHighlighterService : IDisposable
 {
     private readonly List<MouseHighlighterOverlayWindow> _windows = [];

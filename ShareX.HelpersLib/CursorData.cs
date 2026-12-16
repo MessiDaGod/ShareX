@@ -30,6 +30,7 @@ using System.Runtime.InteropServices;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public class CursorData
     {
         public IntPtr Handle { get; private set; }

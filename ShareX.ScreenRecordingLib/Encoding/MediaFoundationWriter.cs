@@ -31,6 +31,7 @@ using Vortice.MediaFoundation;
 
 namespace ShareX.ScreenRecordingLib.Encoding;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed unsafe class MediaFoundationWriter : IDisposable
 {
     private const int H264MaxWidth = 4096;

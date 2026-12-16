@@ -29,6 +29,9 @@ using System.IO;
 
 namespace ShareX.HelpersLib
 {
+    // Every method here returns before it touches the registry where there is none. What the analyzer still reports is the
+    // default value of the root and view parameters, which are plain numbers.
+#pragma warning disable CA1416
     public static class RegistryHelpers
     {
         public static void CreateRegistry(string path, string value, RegistryHive root = RegistryHive.CurrentUser)

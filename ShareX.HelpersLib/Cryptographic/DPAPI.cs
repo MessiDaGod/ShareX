@@ -30,6 +30,7 @@ using System.Text;
 namespace ShareX.HelpersLib
 {
     // https://en.wikipedia.org/wiki/Data_Protection_API
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static class DPAPI
     {
         public static string Encrypt(string stringToEncrypt, string optionalEntropy = null, DataProtectionScope scope = DataProtectionScope.CurrentUser)

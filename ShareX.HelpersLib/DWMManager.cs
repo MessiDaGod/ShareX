@@ -27,6 +27,7 @@ using System;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public class DWMManager : IDisposable
     {
         private bool isDWMEnabled;

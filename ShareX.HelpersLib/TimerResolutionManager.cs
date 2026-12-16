@@ -28,6 +28,7 @@ using System.Runtime.InteropServices;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public class TimerResolutionManager : IDisposable
     {
         private static readonly object thisLock = new object();

@@ -29,6 +29,7 @@ using System.Runtime.InteropServices;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static class DisplayConfigHelper
     {
         private const uint QueryDisplayConfigOnlyActivePaths = 0x00000002;

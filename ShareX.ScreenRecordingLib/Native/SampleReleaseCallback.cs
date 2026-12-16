@@ -31,6 +31,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.ScreenRecordingLib.Native;
 
 /// <summary>Media Foundation notifies the pool after releasing the tracked GPU sample.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class SampleReleaseCallback : ComObject, IMFAsyncCallback
 {
     private readonly NativeCallback callback;

@@ -35,6 +35,7 @@ namespace ShareX.HelpersLib;
 // from its own premultiplied, top-down 32 bpp bitmap, which Windows clipboard history and Office render
 // incorrectly. Placing our own bottom-up CF_DIB lets Windows synthesize CF_BITMAP and CF_DIBV5 like
 // System.Windows.Forms.Clipboard.SetImage did.
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class WindowsClipboard
 {
     private const uint CF_DIB = 8;

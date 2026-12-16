@@ -32,6 +32,7 @@ using Vortice.Mathematics;
 namespace ShareX.ScreenRecordingLib.Video;
 
 /// <summary>Crops/composes BGRA surfaces, optionally converting to limited-range BT.709 NV12 on the GPU.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class GpuVideoProcessor : IDisposable
 {
     private readonly GraphicsDevice graphics;

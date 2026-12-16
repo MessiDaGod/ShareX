@@ -39,6 +39,7 @@ using NativeScreenRecorder = ShareX.ScreenRecordingLib.ScreenRecorder;
 
 namespace ShareX
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public static class ScreenRecordManager
     {
         public static bool IsRecording { get; private set; }

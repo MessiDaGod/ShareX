@@ -32,6 +32,7 @@ namespace ShareX.Tools;
 
 public sealed record VideoTrimmerThumbnail(double Position, Bitmap Image);
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed partial class VideoTrimmerViewModel : ViewModelBase, IDisposable
 {
     private readonly VideoTrimmerService _service;

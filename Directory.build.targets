@@ -9,6 +9,13 @@
   <ItemGroup Condition="'$(ShareXTargetOS)' != 'macos'">
     <Compile Remove="**\*.MacOS.cs" />
   </ItemGroup>
+  <!--
+    A call into a Windows system service that the macOS build could reach stops that build (analyzer rule CA1416).
+    Such a call belongs behind OperatingSystem.IsWindows(), or in a member marked SupportedOSPlatform("windows").
+  -->
+  <PropertyGroup Condition="'$(ShareXTargetOS)' == 'macos'">
+    <WarningsAsErrors>$(WarningsAsErrors);CA1416</WarningsAsErrors>
+  </PropertyGroup>
   <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>

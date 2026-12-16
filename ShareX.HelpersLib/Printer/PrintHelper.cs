@@ -34,6 +34,7 @@ using MessageBoxIcon = ShareX.AvaloniaUI.MessageBoxIcon;
 
 namespace ShareX.HelpersLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     public class PrintHelper : IDisposable
     {
         public PrintType PrintType { get; private set; }

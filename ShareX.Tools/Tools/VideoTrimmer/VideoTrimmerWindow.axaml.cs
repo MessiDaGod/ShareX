@@ -33,6 +33,7 @@ using ShareX.Tools.Localization;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class VideoTrimmerWindow : Window
 {
     private readonly VideoTrimmerViewModel _viewModel;

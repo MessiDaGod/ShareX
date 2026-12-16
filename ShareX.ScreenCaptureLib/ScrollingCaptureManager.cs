@@ -34,6 +34,7 @@ using Bitmap = SkiaSharp.SKBitmap;
 
 namespace ShareX.ScreenCaptureLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     internal class ScrollingCaptureManager : IDisposable
     {
         public ScrollingCaptureOptions Options { get; private set; }

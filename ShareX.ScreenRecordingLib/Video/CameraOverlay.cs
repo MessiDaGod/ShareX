@@ -32,6 +32,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.ScreenRecordingLib.Video;
 
 /// <summary>Converts only new camera frames to a reusable small BGRA tile, entirely on the GPU.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed unsafe class CameraOverlay : IDisposable
 {
     private readonly GraphicsDevice graphics;

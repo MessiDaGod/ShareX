@@ -37,6 +37,7 @@ namespace ShareX.ScreenRecordingLib.Video;
 /// blows it out. Dividing by the SDR white level instead puts SDR content back at its original value, and only
 /// highlights brighter than SDR white are compressed, using the curve of the HDR screenshot fallback.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class HdrToneMapShader : IDisposable
 {
     private const string Source = """

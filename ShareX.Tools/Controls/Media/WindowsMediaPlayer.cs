@@ -45,6 +45,7 @@ public sealed record VideoPlaybackInfo(double Duration, int Width, int Height);
 /// Playback never copies frames through managed memory or starts another process.
 /// All public operations and events run on the Avalonia UI thread.
 /// </summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class WindowsMediaPlayer : NativeControlHost, IDisposable
 {
     private readonly DispatcherTimer _positionTimer;

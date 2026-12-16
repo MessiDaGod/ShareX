@@ -33,6 +33,7 @@ using System.ComponentModel;
 namespace ShareX.Tools;
 
 /// <summary>Filmstrip with independent selection handles and playhead. Numeric fields provide an accessible alternative.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class VideoTrimmerTimeline : Control
 {
     public static readonly StyledProperty<IBrush?> AccentProperty =
