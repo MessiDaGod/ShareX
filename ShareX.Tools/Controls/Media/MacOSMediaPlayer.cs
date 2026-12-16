@@ -359,6 +359,7 @@ public sealed class MacOSMediaPlayer : NativeControlHost, IMediaPlayerView, ICus
                 // Stopped by itself: the end was reached
                 if (!playing) _playWhenReady = false;
 
+                DebugHelper.WriteLine(playing ? "The video player started playing." : "The video player stopped.");
                 IsPlayingChanged?.Invoke(playing);
             }
 
