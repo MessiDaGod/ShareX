@@ -37,8 +37,9 @@ internal static class AppPaths
     internal const string HistoryFileNameOld = "History.json";
     internal const string LogsFolderName = "Logs";
 
-    internal static readonly string DefaultPersonalFolder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), ApplicationInfo.Name);
+    // macOS asks the user before an app may read Documents, so settings go under Application Support there.
+    internal static readonly string DefaultPersonalFolder = Path.Combine(Environment.GetFolderPath(
+        OperatingSystem.IsMacOS() ? Environment.SpecialFolder.ApplicationData : Environment.SpecialFolder.MyDocuments), ApplicationInfo.Name);
     internal static readonly string PortablePersonalFolder = FileHelpers.GetAbsolutePath(ApplicationInfo.Name);
     internal static readonly string PortableCheckFilePath = FileHelpers.GetAbsolutePath("Portable");
     internal static readonly string SteamInAppFilePath = FileHelpers.GetAbsolutePath("Steam");
@@ -91,6 +92,11 @@ internal static class AppPaths
                         return fallbackPath;
                     }
                 }
+            }
+
+            if (OperatingSystem.IsMacOS() && string.IsNullOrEmpty(PersonalPathManager.CustomPersonalPath))
+            {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), ApplicationInfo.Name);
             }
 
             return Path.Combine(PersonalFolder, "Screenshots");
