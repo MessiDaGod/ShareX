@@ -9,6 +9,8 @@
 #                menu bar has to hold About ShareX and Settings, and Quit in it has to end the app. Fails nothing yet
 #   dock         with Show ShareX in the Dock off: the Dock has to be without it, and the main window has to come up
 #                in front when asked for. Fails nothing yet
+#   upload       with an upload among the tasks after a capture, to a custom uploader at a server on this Mac: the
+#                server has to receive the picture, and its address has to end up on the clipboard. Fails nothing yet
 #   print        with Print among the tasks after a capture: a capture has to bring up macOS's print panel, which
 #                Escape closes. Fails nothing yet
 #   sound        a recording with the first sound input FFmpeg lists, where this Mac has one. Fails nothing yet
@@ -413,6 +415,26 @@ check_menu() {
     fi
 }
 
+# check_upload <folder>: runs while the app is up with an upload to the server on this Mac among the tasks after a capture
+check_upload() {
+    local dir="$1"
+
+    pbcopy < /dev/null
+    hand_over "$dir" -PrintScreen
+    for _ in $(seq 1 40); do
+        [ -s "$out/upload-server.txt" ] && break
+        sleep 1
+    done
+    sleep 4
+    if [ -s "$out/upload-server.txt" ]; then
+        sed 's/^/upload: the server received: /' "$out/upload-server.txt"
+    else
+        echo "upload: the server received nothing"
+    fi
+    echo "upload: the clipboard holds: $(pbpaste | head -c 200)"
+    grep -hs -E "Upload|upload" "$personal"/Logs/*.txt | grep -v -E "UploadersConfig|Arguments|CommandLine" | tail -5 | cut -c1-300 | sed "s/^/upload: log: /"
+}
+
 # check_print <folder>: runs while the app is up with Print among the tasks after a capture. A capture should bring up
 # macOS's print panel, which the CI Macs show with no printer in it; Escape closes it again
 check_print() {
@@ -717,6 +739,54 @@ check=check_dock
 launch dock "Startup time:"
 check=""
 failed=$failed_before
+
+# A server on this Mac that takes a picture as a form upload and answers with an address for it. Nothing leaves the Mac
+cat > "$out/upload-server.py" <<'SERVER'
+import json, sys
+from email import policy
+from email.parser import BytesParser
+from http.server import BaseHTTPRequestHandler, HTTPServer
+
+log = sys.argv[1]
+
+class Handler(BaseHTTPRequestHandler):
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        # The form read as a mail message of many parts, which is what multipart/form-data is
+        message = BytesParser(policy=policy.default).parsebytes(
+            b"Content-Type: " + self.headers.get("Content-Type", "").encode() + b"\r\n\r\n" + body)
+        name, data = "", b""
+        for part in message.iter_parts() if message.is_multipart() else []:
+            if part.get_param("name", header="content-disposition") == "file":
+                name, data = part.get_filename() or "", part.get_payload(decode=True) or b""
+        with open(log, "a") as out:
+            out.write(f"{self.path}, a file named {name} of {len(data)} bytes, starting {data[:8].hex()}\n")
+        body = json.dumps({"url": f"http://127.0.0.1:8765/i/{name}"}).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+HTTPServer(("127.0.0.1", 8765), Handler).serve_forever()
+SERVER
+python3 "$out/upload-server.py" "$out/upload-server.txt" > "$out/upload-server-stderr.txt" 2>&1 &
+server=$!
+sleep 2
+echo '{ "CustomUploadersList": [ { "Version": "22.5.0", "Name": "This Mac", "DestinationType": "ImageUploader", "RequestMethod": "POST", "RequestURL": "http://127.0.0.1:8765/upload", "Body": "MultipartFormData", "FileFormName": "file", "URL": "{json:url}" } ], "CustomImageUploaderSelected": 0 }' > "$personal/UploadersConfig.json"
+echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "DefaultTaskSettings": { "AfterCaptureJob": "SaveImageToFile, UploadImageToHost", "AfterUploadJob": "CopyURLToClipboard", "ImageDestination": "CustomImageUploader" } }' > "$personal/ApplicationConfig.json"
+failed_before=$failed
+check=check_upload
+launch upload "Startup time:"
+check=""
+failed=$failed_before
+kill "$server" 2>/dev/null
+wait "$server" 2>/dev/null
+grep -s . "$out/upload-server-stderr.txt" | tail -5 | sed 's/^/upload: server: /'
+rm -f "$personal/UploadersConfig.json"
 
 echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "DefaultTaskSettings": { "AfterCaptureJob": "CopyImageToClipboard, SaveImageToFile, SendImageToPrinter" } }' > "$personal/ApplicationConfig.json"
 failed_before=$failed
