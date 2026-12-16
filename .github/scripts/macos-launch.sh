@@ -133,7 +133,9 @@ check_recording() {
 check_scrolling() {
     local dir="$1" label="$2" line editor
 
-    seq 1 400 | sed 's/$/ a line of the long text that the scrolling capture scrolls through/' > "$dir/long.txt"
+    # Numbers right across each line, and lines short enough not to wrap: lines that look alike inside the dragged
+    # area cannot be told apart, and the capture then ends as failed, as it should
+    seq 1 400 | awk '{ printf "%03d  %05d  %07d  %05d  %03d\n", $1, $1 * 7, $1 * 1013, $1 * 31, $1 }' > "$dir/long.txt"
     open -a TextEdit "$dir/long.txt"
     sleep 6
     # Through System Events: TextEdit itself does not answer a script here, and waiting for it takes two minutes
