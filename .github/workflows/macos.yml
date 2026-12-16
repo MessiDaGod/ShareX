@@ -54,6 +54,25 @@ jobs:
         if: success() || failure()
         run: bash .github/scripts/macos-app.sh "" "$RUNNER_TEMP/app" check
 
+      # Signs a copy of the app twice with a certificate made here, and shows that macOS would take both for one app
+      - name: Signature that lasts
+        if: success() || failure()
+        continue-on-error: true
+        timeout-minutes: 10
+        env:
+          SHAREX_SIGN_KEYCHAIN: ${{ runner.temp }}/sharex-signing.keychain-db
+          SHAREX_SIGN_KEYCHAIN_PASSWORD: build-check
+        run: |
+          bash .github/scripts/macos-signing-identity.sh
+          cp -R "$RUNNER_TEMP/app/ShareX.app" "$RUNNER_TEMP/signed.app"
+          for pass in first second; do
+            touch "$RUNNER_TEMP/signed.app/Contents/MacOS/$pass.txt"
+            codesign --force --deep --sign "ShareX Local" "$RUNNER_TEMP/signed.app"
+            codesign --verify --deep --strict "$RUNNER_TEMP/signed.app" && echo "$pass signature verifies"
+            echo "$pass: $(codesign -d -r- "$RUNNER_TEMP/signed.app" 2>&1 | grep designated)"
+          done
+          echo "The app with no certificate: $(codesign -d -r- "$RUNNER_TEMP/app/ShareX.app" 2>&1 | grep designated)"
+
       - name: Upload launch report
         if: always()
         uses: actions/upload-artifact@v7

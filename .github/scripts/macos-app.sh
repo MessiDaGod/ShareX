@@ -80,10 +80,25 @@ cat > "$app/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-# A signature with no certificate. macOS ties the Screen Recording permission to the signature, so a rebuilt app
-# is asked for it again.
-codesign --force --deep --sign - "$app"
-codesign --verify --deep --strict "$app"
+# macOS ties what the user has allowed the app (Screen Recording, Accessibility) to its signature. Signed with the
+# certificate macos-signing-identity.sh makes, a rebuilt app is still the same app. With none, each build is a new app
+# and is asked again.
+identity="${SHAREX_SIGN_IDENTITY:-ShareX Local}"
+signed=""
+if security find-identity -p codesigning 2>/dev/null | grep -q "\"$identity\""; then
+    if codesign --force --deep --sign "$identity" "$app" && codesign --verify --deep --strict "$app"; then
+        signed="$identity"
+        echo "Signed with the certificate $identity"
+    else
+        echo "Signing with the certificate $identity failed" >&2
+    fi
+fi
+if [ -z "$signed" ]; then
+    codesign --force --deep --sign - "$app"
+    codesign --verify --deep --strict "$app"
+    echo "Signed with no certificate: macOS will ask again for Screen Recording after each build."
+    echo "bash .github/scripts/macos-signing-identity.sh makes a certificate for this Mac, once."
+fi
 
 archive="$out/ShareX-$version-macos-$arch.zip"
 rm -f "$archive"
