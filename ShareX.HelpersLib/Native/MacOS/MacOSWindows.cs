@@ -162,6 +162,42 @@ namespace ShareX.HelpersLib
         }
 
         /// <summary>
+        /// Shows ShareX in the Dock and with a menu bar of its own, as an ordinary app, or keeps it out of both, as an app
+        /// that lives in the menu bar does. Bringing it forward after the change keeps its windows in front of the user.
+        /// </summary>
+        public static void ShowInDock(bool show, bool activate)
+        {
+            try
+            {
+                IntPtr application = SendForPointer(GetClass("NSApplication"), GetSelector("sharedApplication"));
+
+                if (application == IntPtr.Zero)
+                {
+                    return;
+                }
+
+                // NSApplicationActivationPolicyRegular, or NSApplicationActivationPolicyAccessory
+                nint policy = show ? 0 : 1;
+
+                if (SendForInteger(application, GetSelector("activationPolicy")) == policy)
+                {
+                    return;
+                }
+
+                SendInteger(application, GetSelector("setActivationPolicy:"), policy);
+
+                if (activate)
+                {
+                    SendInteger(application, GetSelector("activateIgnoringOtherApps:"), 1);
+                }
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e, "Could not change whether ShareX is in the Dock.");
+            }
+        }
+
+        /// <summary>
         /// Brings another application forward, so that it gets the keys. Which of its windows comes to the front is the
         /// application's choice: picking one takes the accessibility permission.
         /// </summary>

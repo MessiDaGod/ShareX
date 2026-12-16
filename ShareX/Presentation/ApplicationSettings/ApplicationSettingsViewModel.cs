@@ -206,6 +206,25 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
             {
                 MainWindowIntegration.SetTrayVisible(value);
                 OnPropertyChanged(nameof(SilentRunEnabled));
+
+                if (OperatingSystem.IsMacOS())
+                {
+                    MacOSApplicationIntegration.ApplyDockIcon(true);
+                }
+            }
+        }
+    }
+
+    public bool ShowInDockVisible => OperatingSystem.IsMacOS();
+
+    public bool ShowInDock
+    {
+        get => Settings.ShowInDock;
+        set
+        {
+            if (SetSetting(Settings.ShowInDock, value, x => Settings.ShowInDock = x) && OperatingSystem.IsMacOS())
+            {
+                MacOSApplicationIntegration.ApplyDockIcon(true);
             }
         }
     }

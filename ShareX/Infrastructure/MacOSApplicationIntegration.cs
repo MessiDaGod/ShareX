@@ -62,6 +62,25 @@ internal static class MacOSApplicationIntegration
         }
     }
 
+    /// <summary>
+    /// Puts ShareX in the Dock, or keeps it out as Show ShareX in the Dock says. It stays in the Dock while the menu bar
+    /// icon is off, as there would be no other way to reach it.
+    /// </summary>
+    internal static void ApplyDockIcon(bool activate)
+    {
+        ApplicationConfig settings = ApplicationState.Settings;
+        bool show = settings == null || settings.ShowInDock || !settings.ShowTray;
+
+        if (Dispatcher.UIThread.CheckAccess())
+        {
+            MacOSWindows.ShowInDock(show, activate);
+        }
+        else
+        {
+            Dispatcher.UIThread.Post(() => MacOSWindows.ShowInDock(show, activate));
+        }
+    }
+
     private static void Open(MainFormCommand command)
     {
         // The menu is there before the main window is, while the start screen is still up

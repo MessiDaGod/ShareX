@@ -91,6 +91,12 @@ internal static class ApplicationSettingsRuntime
 
         MainWindowIntegration.SetTitle(ApplicationInfo.Title);
         MainWindowIntegration.SetTrayVisible(settings.ShowTray);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            MacOSApplicationIntegration.ApplyDockIcon(refreshMenus);
+        }
+
         if (refreshMenus)
         {
             MainWindowIntegration.RefreshMenus();

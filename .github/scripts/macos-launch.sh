@@ -7,6 +7,8 @@
 #                the mouse highlighter is switched on as well, and what each did is reported
 #   menu         started with -silent: a click on the Dock icon has to bring the main window up, the ShareX menu in the
 #                menu bar has to hold About ShareX and Settings, and Quit in it has to end the app. Fails nothing yet
+#   dock         with Show ShareX in the Dock off: the Dock has to be without it, and the main window has to come up
+#                in front when asked for. Fails nothing yet
 #   sound        a recording with the first sound input FFmpeg lists, where this Mac has one. Fails nothing yet
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
@@ -321,6 +323,21 @@ check_menu() {
     fi
 }
 
+# Runs while the app is up with Show ShareX in the Dock off
+check_dock() {
+    local dir="$1"
+
+    sleep 3
+    echo "dock: the Dock holds: $(osascript -e 'tell application "System Events" to get name of every UI element of list 1 of (first process whose name is "Dock")' 2>&1 | head -c 400)"
+    echo "dock: windows at the start: $(window_names)"
+    osascript -e 'tell application "Finder" to activate' 2>> "$dir/keys.txt"
+    sleep 2
+    hand_over "$dir" -OpenMainWindow
+    sleep 4
+    echo "dock: after -OpenMainWindow: in front: $(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true' 2>&1 | head -c 80), windows: $(window_names)"
+    screencapture -x "$dir/dock-main.png"
+}
+
 # Runs while the app is up with a sound input chosen for recordings
 check_sound() {
     local dir="$1" file
@@ -584,6 +601,14 @@ check=check_menu
 launch menu "Startup time:" -silent
 check=""
 failed=$failed_before
+
+echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "ShowInDock": false }' > "$personal/ApplicationConfig.json"
+failed_before=$failed
+check=check_dock
+launch dock "Startup time:"
+check=""
+failed=$failed_before
+echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/ApplicationConfig.json"
 
 # A recording with sound. FFmpeg lists the sound inputs after the line "AVFoundation audio devices:"
 if command -v ffmpeg > /dev/null; then
