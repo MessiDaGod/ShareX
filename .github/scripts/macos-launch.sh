@@ -116,13 +116,18 @@ on run argv
     end if
     set roleCount to 0
     set seen to {}
+    set firstError to ""
     with timeout of 60 seconds
         tell application "System Events" to tell (first process whose name is "ShareX")
-            repeat with e in (entire contents of window windowName)
+            set everything to entire contents of window windowName
+            repeat with i from 1 to count of everything
+                set e to item i of everything
                 set r to ""
                 set labels to {}
                 try
-                    set r to role of e as text
+                    set r to (value of attribute "AXRole" of e) as text
+                on error message
+                    if firstError is "" then set firstError to message
                 end try
                 repeat with k in {"AXTitle", "AXDescription", "AXHelp", "AXValue", "AXIdentifier"}
                     try
@@ -145,15 +150,17 @@ on run argv
                         click e
                         return "pressed"
                     else if verb is "locate" then
-                        set p to position of e
-                        set s to size of e
+                        set p to value of attribute "AXPosition" of e
+                        set s to value of attribute "AXSize" of e
                         return ((((item 1 of p) + (item 1 of s) / 2) as integer) as text) & " " & ((((item 2 of p) + (item 2 of s) / 2) as integer) as text)
                     end if
                     return "found"
                 end if
                 set place to ""
                 try
-                    set place to ((item 1 of (position of e)) as text) & "," & ((item 2 of (position of e)) as text) & " " & ((item 1 of (size of e)) as text) & "x" & ((item 2 of (size of e)) as text)
+                    set p to value of attribute "AXPosition" of e
+                    set s to value of attribute "AXSize" of e
+                    set place to ((item 1 of p) as text) & "," & ((item 2 of p) as text) & " " & ((item 1 of s) as text) & "x" & ((item 2 of s) as text)
                 end try
                 set AppleScript's text item delimiters to "|"
                 set end of seen to r & "|" & (labels as text) & "|" & place
@@ -162,7 +169,7 @@ on run argv
         end tell
     end timeout
     set AppleScript's text item delimiters to linefeed
-    set dump to "== " & windowName & ": " & wanted & linefeed & (seen as text) & linefeed
+    set dump to "== " & windowName & ": " & wanted & linefeed & "first error: " & firstError & linefeed & (seen as text) & linefeed
     set AppleScript's text item delimiters to ""
     try
         set f to open for access (POSIX file dumpPath) with write permission
