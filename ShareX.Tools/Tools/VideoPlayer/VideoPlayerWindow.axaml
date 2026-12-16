@@ -20,8 +20,8 @@
             </Style>
         </Border.Styles>
         <Grid>
-            <local:WindowsMediaPlayer x:Name="Player" IsVisible="{Binding HasVideo}"
-                                      HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            <Decorator x:Name="PlayerHost" IsVisible="{Binding HasVideo}"
+                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <StackPanel IsVisible="{Binding !HasVideo}" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Spacing="16" Margin="32,32,32,100" MaxWidth="640">
                 <controls:IconPresenter Icon="{x:Static icons:AppIcons.Film}" FontSize="40" HorizontalAlignment="Center"/>

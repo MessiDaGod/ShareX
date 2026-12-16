@@ -33,10 +33,11 @@ namespace ShareX.Tools;
 public sealed record VideoTrimmerThumbnail(double Position, Bitmap Image);
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[System.Runtime.Versioning.SupportedOSPlatform("macos")]
 public sealed partial class VideoTrimmerViewModel : ViewModelBase, IDisposable
 {
     private readonly VideoTrimmerService _service;
-    private readonly WindowsMediaPlayer _player;
+    private readonly IMediaPlayerView _player;
     private readonly Func<string?>? _resolveFFmpegPath;
     private readonly Action? _playNotificationSound;
     private readonly CancellationTokenSource _lifetime = new();
@@ -59,7 +60,7 @@ public sealed partial class VideoTrimmerViewModel : ViewModelBase, IDisposable
     [ObservableProperty] private bool _isExporting;
     [ObservableProperty] private double _progress;
 
-    public VideoTrimmerViewModel(string ffmpegPath, WindowsMediaPlayer player, Action? playNotificationSound = null,
+    public VideoTrimmerViewModel(string ffmpegPath, IMediaPlayerView player, Action? playNotificationSound = null,
         Func<string?>? resolveFFmpegPath = null)
     {
         _service = new(ffmpegPath);
@@ -178,7 +179,10 @@ public sealed partial class VideoTrimmerViewModel : ViewModelBase, IDisposable
             // Thumbnail failures are nonfatal; native playback may support formats the reader cannot convert.
             try
             {
-                var thumbnails = await NativeVideoThumbnails.CreateAsync(file, info.Duration, token);
+                // macOS has no decoder for this here: FFmpeg reads one picture at a time
+                var thumbnails = OperatingSystem.IsWindows()
+                    ? await NativeVideoThumbnails.CreateAsync(file, info.Duration, token)
+                    : await FFmpegVideoThumbnails.CreateAsync(_service.FFmpegPath, file, info.Duration, token);
                 if (token.IsCancellationRequested || _disposed)
                 {
                     foreach (var thumbnail in thumbnails) thumbnail.Image.Dispose();

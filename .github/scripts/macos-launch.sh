@@ -273,8 +273,47 @@ check_tools() {
         echo "$label: $job: windows: $(window_names)"
     done
 
+    check_trimmer "$dir" "$label"
+
     echo "$label: tools: the log gained $(tail -n +"$((lines + 1))" "$log" | grep -c "Exception") exceptions:"
     tail -n +"$((lines + 1))" "$log" | grep -A 4 "Exception" | cut -c1-300 | head -60
+}
+
+# check_trimmer <folder> <label>
+# Opens the paused recording in the video trimmer, which plays it with AVFoundation and builds its filmstrip with FFmpeg,
+# and presses its Play button through the accessibility names the app gives its buttons. A button that then reads Pause
+# means the video is playing. Fails nothing yet.
+check_trimmer() {
+    local dir="$1" label="$2" video find_button
+
+    video=$(ls "$dir"/pause-*.mp4 2>/dev/null | head -1)
+    if [ -z "$video" ]; then
+        echo "$label: trimmer: no recording to open, so the video trimmer was not tried"
+        return
+    fi
+
+    hand_over "$dir" -VideoTrimmer "$video"
+    sleep 12
+    screencapture -x "$dir/tool-VideoTrimmer.png"
+    echo "$label: trimmer: windows: $(window_names)"
+
+    find_button='tell application "System Events" to tell (first process whose name is "ShareX") to get (first UI element of entire contents of window 1 whose description is "%s")'
+    osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "ShareX") to true' 2>> "$dir/keys.txt"
+    sleep 1
+    # shellcheck disable=SC2059
+    if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" Play)" -e 'click result' -e 'end timeout' >> "$dir/keys.txt" 2>&1; then
+        sleep 3
+        screencapture -x "$dir/tool-VideoTrimmer-playing.png"
+        # shellcheck disable=SC2059
+        if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" Pause)" -e 'end timeout' > /dev/null 2>> "$dir/keys.txt"; then
+            echo "$label: trimmer: Play was pressed and the button now reads Pause: the video plays"
+        else
+            echo "$label: trimmer: Play was pressed but no Pause button came: see tool-VideoTrimmer-playing.png"
+        fi
+    else
+        echo "$label: trimmer: no Play button was found: $(tail -n 1 "$dir/keys.txt" | cut -c1-200)"
+    fi
+    grep -hs -E "video player could not|VideoTrimmer|AVFoundation" "$personal"/Logs/*.txt | tail -4 | cut -c1-300 | sed "s/^/$label: trimmer: log: /"
 }
 
 # check_menu <folder>: runs while the app started with -silent is up, and ends it

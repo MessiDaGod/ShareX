@@ -34,6 +34,7 @@ using ShareX.Tools.Localization;
 namespace ShareX.Tools;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[System.Runtime.Versioning.SupportedOSPlatform("macos")]
 public partial class VideoTrimmerWindow : Window
 {
     private readonly VideoTrimmerViewModel _viewModel;
@@ -44,7 +45,9 @@ public partial class VideoTrimmerWindow : Window
         Func<string?>? resolveFFmpegPath = null)
     {
         AvaloniaXamlLoader.Load(this);
-        _viewModel = new(ffmpegPath, this.FindControl<WindowsMediaPlayer>("Player")!, playNotificationSound, resolveFFmpegPath);
+        IMediaPlayerView player = MediaPlayerViews.Create();
+        this.FindControl<Decorator>("PlayerHost")!.Child = (Control)player;
+        _viewModel = new(ffmpegPath, player, playNotificationSound, resolveFFmpegPath);
         DataContext = _viewModel;
         RequestedThemeVariant = ThemeManager.GetCurrentTheme();
         _viewModel.SelectInputRequested = SelectInputAsync;

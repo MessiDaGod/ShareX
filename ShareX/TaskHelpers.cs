@@ -1376,14 +1376,14 @@ namespace ShareX
 
         public static void OpenVideoPlayer(string inputFilePath = null)
         {
-            if (!IsWindowsOrTell("The video player")) return;
+            if (!OperatingSystem.IsMacOS() && !IsWindowsOrTell("The video player")) return;
 
             ToolsIntegration.ShowVideoPlayerWindow(inputFilePath);
         }
 
         public static void OpenVideoTrimmer(TaskSettings taskSettings = null, string inputFilePath = null)
         {
-            if (!IsWindowsOrTell(HotkeyType.VideoTrimmer)) return;
+            if (!OperatingSystem.IsMacOS() && !IsWindowsOrTell(HotkeyType.VideoTrimmer)) return;
 
             taskSettings ??= TaskSettings.GetDefaultTaskSettings();
             ToolsIntegration.ShowVideoTrimmerWindow(

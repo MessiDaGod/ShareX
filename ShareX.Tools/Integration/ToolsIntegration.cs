@@ -254,12 +254,14 @@ public static class ToolsIntegration
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     public static void ShowVideoPlayerWindow(string? inputFilePath = null)
     {
         Show(() => new VideoPlayerWindow(inputFilePath));
     }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     public static void ShowVideoTrimmerWindow(string ffmpegPath, string? inputFilePath = null,
         Action? playNotificationSound = null, Func<string?>? resolveFFmpegPath = null)
     {

@@ -46,7 +46,7 @@ public sealed record VideoPlaybackInfo(double Duration, int Width, int Height);
 /// All public operations and events run on the Avalonia UI thread.
 /// </summary>
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-public sealed class WindowsMediaPlayer : NativeControlHost, IDisposable
+public sealed class WindowsMediaPlayer : NativeControlHost, IMediaPlayerView
 {
     private readonly DispatcherTimer _positionTimer;
     private readonly DispatcherTimer _videoTimer;

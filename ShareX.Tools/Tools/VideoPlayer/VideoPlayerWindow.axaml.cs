@@ -43,10 +43,11 @@ using WindowState = Avalonia.Controls.WindowState;
 namespace ShareX.Tools;
 
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+[System.Runtime.Versioning.SupportedOSPlatform("macos")]
 public partial class VideoPlayerWindow : Window
 {
     private readonly VideoPlayerViewModel _viewModel;
-    private readonly WindowsMediaPlayer _player;
+    private readonly IMediaPlayerView _player;
     private readonly Popup _controlsPopup;
     private readonly Border _controls;
     private readonly Border _viewport;
@@ -61,7 +62,8 @@ public partial class VideoPlayerWindow : Window
     public VideoPlayerWindow(string? inputFilePath)
     {
         AvaloniaXamlLoader.Load(this);
-        _player = this.FindControl<WindowsMediaPlayer>("Player")!;
+        _player = MediaPlayerViews.Create();
+        this.FindControl<Decorator>("PlayerHost")!.Child = (Control)_player;
         _viewModel = new(_player);
         _player.VideoClicked += OnVideoClicked;
         DataContext = _viewModel;
