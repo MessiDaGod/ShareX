@@ -66,6 +66,8 @@ internal static class ApplicationLifecycle
             // When macOS is logging out or shutting down, the process ends once this returns and never gets back to
             // Program.Main, so the settings are saved here. A second call does nothing.
             CloseSequence();
+            // For the same reason a restart is set going here: it waits for this process to end
+            RestartIfRequested();
         }
     }
 
@@ -112,7 +114,15 @@ internal static class ApplicationLifecycle
             return;
         }
 
+        _restartRequested = false;
         DebugHelper.WriteLine("ShareX restarting.");
+
+        if (OperatingSystem.IsMacOS())
+        {
+            RestartOnMacOS();
+            return;
+        }
+
         string executablePath = Environment.ProcessPath ??
             throw new InvalidOperationException("Unable to determine the ShareX executable path.");
 
@@ -128,6 +138,27 @@ internal static class ApplicationLifecycle
             startInfo.Verb = "runas";
         }
 
+        Process.Start(startInfo);
+    }
+
+    // A shell waits for this process to end, so the new one does not find it still running and hand its start over to
+    // it, and then opens ShareX again: the app bundle through open, or the program itself where there is no bundle.
+    // Starting the program with the shell, as on Windows, would have macOS open it in Terminal
+    private static void RestartOnMacOS()
+    {
+        string executablePath = Environment.ProcessPath ??
+            throw new InvalidOperationException("Unable to determine the ShareX executable path.");
+
+        static string Quote(string text) => "'" + text.Replace("'", "'\\''") + "'";
+
+        int bundleEnd = executablePath.IndexOf(".app/Contents/MacOS/", StringComparison.Ordinal);
+        string start = bundleEnd > 0
+            ? "exec /usr/bin/open -n " + Quote(executablePath[..(bundleEnd + 4)])
+            : "exec " + Quote(executablePath) + " > /dev/null 2>&1";
+
+        ProcessStartInfo startInfo = new("/bin/sh") { UseShellExecute = false };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add($"while kill -0 {Environment.ProcessId} 2> /dev/null; do sleep 0.2; done; {start}");
         Process.Start(startInfo);
     }
 
