@@ -94,6 +94,44 @@ window_names() {
     osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 400
 }
 
+# ui_element <click|find> <window name> <name>
+# Looks through everything in a ShareX window for the element whose accessibility name or description is the one given,
+# and clicks it or only says it is there. Prints "pressed" or "found", or what the window holds when there is none.
+ui_element() {
+    osascript - "$1" "$2" "$3" <<'APPLESCRIPT' 2>&1 | head -c 600
+on run argv
+    set verb to item 1 of argv
+    set windowName to item 2 of argv
+    set wanted to item 3 of argv
+    set seen to {}
+    with timeout of 60 seconds
+        tell application "System Events" to tell (first process whose name is "ShareX")
+            repeat with e in (entire contents of window windowName)
+                set n to ""
+                set d to ""
+                try
+                    set n to name of e as text
+                end try
+                try
+                    set d to description of e as text
+                end try
+                if n is wanted or d is wanted then
+                    if verb is "click" then
+                        click e
+                        return "pressed"
+                    end if
+                    return "found"
+                end if
+                if n is not "missing value" or d is not "missing value" then set end of seen to n & "/" & d
+            end repeat
+        end tell
+    end timeout
+    set AppleScript's text item delimiters to ", "
+    return "no " & wanted & " among: " & (seen as text)
+end run
+APPLESCRIPT
+}
+
 # check_recording <folder> <label> <job> <x1> <y1> <x2> <y2> <what the drag is in pixels>
 # Starts a recording job, drags its area, lets it record, stops it and says what the file holds. Fails nothing yet.
 check_recording() {
@@ -115,7 +153,12 @@ check_recording() {
     hand_over "$dir" -StopScreenRecording
 
     for _ in $(seq 1 60); do
-        video=$(find "$shots" \( -name '*.mp4' -o -name '*.gif' \) -newer "$dir/record-mark" 2>/dev/null | head -1)
+        # A GIF is made from an .mp4 that is deleted once the GIF is written, so a GIF job waits for the GIF
+        if [ "$job" = ScreenRecorderGIF ]; then
+            video=$(find "$shots" -name '*.gif' -newer "$dir/record-mark" 2>/dev/null | head -1)
+        else
+            video=$(find "$shots" -name '*.mp4' -newer "$dir/record-mark" 2>/dev/null | head -1)
+        fi
         # A recording that is still being written or encoded has FFmpeg running
         if [ -n "$video" ] && ! pgrep -x ffmpeg > /dev/null; then
             break
@@ -186,7 +229,7 @@ check_pause() {
 # Records for about six seconds, presses Restart on the recording bar through its accessibility name, records about five
 # more and stops: the video should hold only the five. Fails nothing yet.
 check_restart() {
-    local dir="$1" label="$2" video="" button
+    local dir="$1" label="$2" video=""
 
     if ! command -v ffmpeg > /dev/null; then
         echo "$label: no FFmpeg here, so Restart was not tried"
@@ -199,12 +242,7 @@ check_restart() {
     sleep 8
     swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/restart-drag.txt" 2>&1
     sleep 6
-    button='tell application "System Events" to tell (first process whose name is "ShareX") to click (first UI element of entire contents of window "ShareX - Screen recording" whose name is "Restart" or description is "Restart")'
-    if osascript -e 'with timeout of 40 seconds' -e "$button" -e 'end timeout' >> "$dir/keys.txt" 2>&1; then
-        echo "$label: restart: Restart was pressed"
-    else
-        echo "$label: restart: no Restart button was found: $(tail -n 1 "$dir/keys.txt" | cut -c1-200)"
-    fi
+    echo "$label: restart: the Restart button: $(ui_element click "ShareX - Screen recording" Restart)"
     sleep 7
     screencapture -x "$dir/restart-after.png"
     hand_over "$dir" -StopScreenRecording
@@ -227,11 +265,11 @@ check_restart() {
     fi
 }
 
-# check_noffmpeg <folder> <label>
+# check_noffmpeg <folder>
 # Records a region for about eight seconds with FFmpeg's path set to one that is not there, so the system's screencapture
 # tool records it into a .mov file. Says how it went and what came out. Fails nothing yet.
 check_noffmpeg() {
-    local dir="$1" label="$2" video=""
+    local dir="$1" label=noffmpeg video=""
 
     touch "$dir/noffmpeg-mark"
     sleep 1
@@ -375,7 +413,7 @@ check_tools() {
 # and presses its Play button through the accessibility names the app gives its buttons. A button that then reads Pause
 # means the video is playing. Fails nothing yet.
 check_trimmer() {
-    local dir="$1" label="$2" video find_button
+    local dir="$1" label="$2" video pressed
 
     video=$(ls "$dir"/pause-*.mp4 2>/dev/null | head -1)
     if [ -z "$video" ]; then
@@ -388,21 +426,19 @@ check_trimmer() {
     screencapture -x "$dir/tool-VideoTrimmer.png"
     echo "$label: trimmer: windows: $(window_names)"
 
-    find_button='tell application "System Events" to tell (first process whose name is "ShareX") to %s (first UI element of entire contents of window 1 whose name is "%s" or description is "%s")'
     osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "ShareX") to true' 2>> "$dir/keys.txt"
     sleep 1
-    # shellcheck disable=SC2059
-    if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" click Play Play)" -e 'end timeout' >> "$dir/keys.txt" 2>&1; then
+    pressed=$(ui_element click "ShareX - Video trimmer" Play)
+    if [ "$pressed" = pressed ]; then
         sleep 3
         screencapture -x "$dir/tool-VideoTrimmer-playing.png"
-        # shellcheck disable=SC2059
-        if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" get Pause Pause)" -e 'end timeout' > /dev/null 2>> "$dir/keys.txt"; then
+        if [ "$(ui_element find "ShareX - Video trimmer" Pause)" = found ]; then
             echo "$label: trimmer: Play was pressed and the button now reads Pause: the video plays"
         else
             echo "$label: trimmer: Play was pressed but no Pause button came: see tool-VideoTrimmer-playing.png"
         fi
     else
-        echo "$label: trimmer: no Play button was found: $(tail -n 1 "$dir/keys.txt" | cut -c1-200)"
+        echo "$label: trimmer: the Play button: $pressed"
     fi
     grep -hs -E "video player could not|VideoTrimmer|AVFoundation" "$personal"/Logs/*.txt | tail -4 | cut -c1-300 | sed "s/^/$label: trimmer: log: /"
 }
