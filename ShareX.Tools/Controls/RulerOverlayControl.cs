@@ -656,12 +656,28 @@ public sealed class RulerOverlayControl : Control
     private PixelPoint ToScreen(Point point)
     {
         TopLevel? topLevel = TopLevel.GetTopLevel(this);
+
+        if (OperatingSystem.IsMacOS() && topLevel != null && _screen != null)
+        {
+            // macOS answers in points and the picture of the screen is in pixels. The window covers the display
+            // the picture is of, so a place in the window is that many pixels from the picture's corner.
+            double scaling = topLevel.RenderScaling;
+            return new PixelPoint(_screen.Bounds.X + (int)Math.Floor(point.X * scaling), _screen.Bounds.Y + (int)Math.Floor(point.Y * scaling));
+        }
+
         return topLevel?.PointToScreen(point) ?? default;
     }
 
     private Point ToClient(int x, int y)
     {
         TopLevel? topLevel = TopLevel.GetTopLevel(this);
+
+        if (OperatingSystem.IsMacOS() && topLevel != null && _screen != null)
+        {
+            double scaling = topLevel.RenderScaling;
+            return new Point((x - _screen.Bounds.X) / scaling, (y - _screen.Bounds.Y) / scaling);
+        }
+
         return topLevel?.PointToClient(new PixelPoint(x, y)) ?? default;
     }
 

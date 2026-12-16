@@ -132,12 +132,13 @@ check_retina() {
 
 # Runs while the app started with -PrintScreen is up
 check_capture() {
-    local dir="$1" first reference second before region newest color
+    local dir="$1" first reference second before region newest color ruler
 
     if wait_for_shots 1 60; then
         first=$(find "$shots" -name '*.png' | head -1)
         screencapture -x "$dir/reference.png"
         echo "capture: full screen picture is $(size_of "$first"), the system's own is $(size_of "$dir/reference.png")"
+        echo "capture: the clipboard holds: $(osascript -e 'clipboard info' 2>&1 | head -c 200)"
         if [ "$(size_of "$first")" != "$(size_of "$dir/reference.png")" ]; then
             echo "capture: the full screen picture is not the size of the screen"
             failed=1
@@ -210,6 +211,18 @@ check_capture() {
     osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
     kill -0 "$color" 2>/dev/null && kill -9 "$color" 2>/dev/null
     wait "$color" 2>/dev/null
+
+    # The two rulers: each is opened, dragged across and closed, and the pictures are for a person to look at
+    for ruler in Ruler ClassicRuler; do
+        hand_over "$dir" "-$ruler"
+        sleep 6
+        swift "$here/macos-drag.swift" 300 250 700 550 > "$dir/$ruler-drag.txt" 2>&1
+        sleep 2
+        screencapture -x "$dir/$ruler.png"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+        sleep 2
+    done
+    echo "capture: the rulers were opened and closed; see Ruler.png and ClassicRuler.png"
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"

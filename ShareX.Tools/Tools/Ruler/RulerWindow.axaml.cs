@@ -30,6 +30,7 @@ using Avalonia.Input.Platform;
 using Avalonia.Markup.Xaml;
 using Avalonia.Platform;
 using ShareX.AvaloniaUI.Theming;
+using ShareX.HelpersLib;
 using ShareX.Tools.Controls;
 using ShareX.Tools.Ruler;
 
@@ -38,6 +39,7 @@ namespace ShareX.Tools;
 public partial class RulerWindow : Window
 {
     private RulerOverlayControl _overlay = null!;
+    private PixelRect _pixelBounds;
 
     public RulerWindow()
     {
@@ -51,6 +53,12 @@ public partial class RulerWindow : Window
         AddHandler(PointerReleasedEvent, OnWindowPointerReleased);
         Opened += (_, _) =>
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSWindows.CoverMenuBar(this);
+                Helpers.EnsureWindowPosition(this, _pixelBounds.X, _pixelBounds.Y);
+            }
+
             Activate();
             _overlay.Focus();
         };
@@ -73,17 +81,32 @@ public partial class RulerWindow : Window
             return;
         }
 
-        int left = screens.Min(screen => screen.Bounds.X);
-        int top = screens.Min(screen => screen.Bounds.Y);
-        int right = screens.Max(screen => screen.Bounds.Right);
-        int bottom = screens.Max(screen => screen.Bounds.Bottom);
-        PixelRect bounds = new(left, top, right - left, bottom - top);
-        double scaling = Screens.ScreenFromPoint(bounds.Position)?.Scaling ?? screens[0].Scaling;
+        PixelRect bounds;
+        double scaling;
 
+        if (OperatingSystem.IsMacOS())
+        {
+            // A window belongs to one display on macOS, so the ruler measures the one the mouse is on
+            System.Drawing.Point mouse = CaptureHelpers.GetCursorPosition();
+            Screen display = Screens.ScreenFromPixel(new PixelPoint(mouse.X, mouse.Y)) ?? screens[0];
+            bounds = display.GetPixelBounds();
+            scaling = display.Scaling;
+        }
+        else
+        {
+            int left = screens.Min(screen => screen.Bounds.X);
+            int top = screens.Min(screen => screen.Bounds.Y);
+            int right = screens.Max(screen => screen.Bounds.Right);
+            int bottom = screens.Max(screen => screen.Bounds.Bottom);
+            bounds = new(left, top, right - left, bottom - top);
+            scaling = Screens.ScreenFromPoint(bounds.Position)?.Scaling ?? screens[0].Scaling;
+        }
+
+        _pixelBounds = bounds;
         ScreenPixelBuffer screenPixelBuffer = ScreenPixelBuffer.Capture(bounds);
         _overlay.SetScreenPixelBuffer(screenPixelBuffer);
 
-        Position = bounds.Position;
+        Position = ScreenPixels.ToWindowPosition(bounds.Position);
         Width = bounds.Width / scaling;
         Height = bounds.Height / scaling;
     }

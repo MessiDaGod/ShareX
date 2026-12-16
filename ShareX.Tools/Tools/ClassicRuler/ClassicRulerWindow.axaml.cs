@@ -87,10 +87,28 @@ public partial class ClassicRulerWindow : Window
             return;
         }
 
-        int left = screens.Min(screen => screen.Bounds.X);
-        int top = screens.Min(screen => screen.Bounds.Y);
-        int right = screens.Max(screen => screen.Bounds.Right);
-        int bottom = screens.Max(screen => screen.Bounds.Bottom);
+        // In pixels. A window belongs to one display on macOS, so there the ruler opens on the one the mouse is on.
+        PixelRect[] displays;
+        double scaling;
+
+        if (OperatingSystem.IsMacOS())
+        {
+            DrawingPoint mouse = CaptureHelpers.GetCursorPosition();
+            Screen display = Screens.ScreenFromPixel(new PixelPoint(mouse.X, mouse.Y)) ?? screens[0];
+            displays = [display.GetPixelBounds()];
+            scaling = display.Scaling;
+        }
+        else
+        {
+            displays = screens.Select(screen => screen.Bounds).ToArray();
+            scaling = Screens.ScreenFromPoint(new PixelPoint(displays.Min(bounds => bounds.X), displays.Min(bounds => bounds.Y)))?.Scaling ??
+                screens[0].Scaling;
+        }
+
+        int left = displays.Min(bounds => bounds.X);
+        int top = displays.Min(bounds => bounds.Y);
+        int right = displays.Max(bounds => bounds.Right);
+        int bottom = displays.Max(bounds => bounds.Bottom);
         _screenBounds = new PixelRect(left, top, right - left, bottom - top);
 
         using (SKBitmap capture = CaptureHelpers.CaptureRectangle(new DrawingRectangle(left, top, _screenBounds.Width, _screenBounds.Height)))
@@ -102,15 +120,14 @@ public partial class ClassicRulerWindow : Window
         _screenshotImage.Width = _screenBounds.Width;
         _screenshotImage.Height = _screenBounds.Height;
 
-        PixelRect[] monitors = screens
-            .Select(screen => new PixelRect(screen.Bounds.X - left, screen.Bounds.Y - top, screen.Bounds.Width, screen.Bounds.Height))
+        PixelRect[] monitors = displays
+            .Select(bounds => new PixelRect(bounds.X - left, bounds.Y - top, bounds.Width, bounds.Height))
             .ToArray();
         _overlay.Initialize(_screenshot, _screenBounds.Position, monitors, _options);
 
         // Set the position once while the window is still small, so Windows picks the DPI of the monitor at
         // the desktop origin. Moving it again after it spans several monitors can change Avalonia's scale.
-        double scaling = Screens.ScreenFromPoint(_screenBounds.Position)?.Scaling ?? screens[0].Scaling;
-        Position = _screenBounds.Position;
+        Position = ScreenPixels.ToWindowPosition(_screenBounds.Position);
         ApplyPixelSize(scaling);
     }
 
@@ -124,6 +141,7 @@ public partial class ClassicRulerWindow : Window
 
         double scaling = GetRenderScaling();
         ApplyPixelSize(scaling);
+        if (OperatingSystem.IsMacOS()) MacOSWindows.CoverMenuBar(this);
         Helpers.EnsureWindowPosition(this, _screenBounds.X, _screenBounds.Y);
         _pixelTransform.LayoutTransform = new ScaleTransform(1 / scaling, 1 / scaling);
         _overlay.HudScale = scaling;
@@ -149,7 +167,8 @@ public partial class ClassicRulerWindow : Window
 
         try
         {
-            IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            // The window list of macOS knows a window by its number
+            IntPtr handle = OperatingSystem.IsMacOS() ? MacOSWindows.GetWindowNumber(this) : TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
             IReadOnlyList<DrawingRectangle> windows = await Task.Run(() => getWindowRectangles(handle));
 
             if (!_closed)
