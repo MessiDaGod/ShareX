@@ -97,6 +97,12 @@ namespace ShareX.AvaloniaUI.Windows
 
         public Task<ScreenColorPickerResult?> PickAsync(Window? owner = null)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                // This window reads the screen through Windows calls. macOS has a magnifier of its own for the job.
+                return ShareX.AvaloniaUI.Integration.MacOSColorSampler.PickAsync();
+            }
+
             ConfigureOverlayBounds();
 
             if (owner != null)

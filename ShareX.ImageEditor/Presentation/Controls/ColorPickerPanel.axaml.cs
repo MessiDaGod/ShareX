@@ -194,8 +194,8 @@ namespace ShareX.ImageEditor.Presentation.Controls
 
         private async void OnScreenColorPickerClick(object? sender, RoutedEventArgs e)
         {
-            // The picker reads the screen through Windows calls
-            if (_isScreenColorPickerOpen || !OperatingSystem.IsWindows())
+            // The picker reads the screen through Windows calls, and hands over to the system's magnifier on macOS
+            if (_isScreenColorPickerOpen || !(OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()))
             {
                 return;
             }

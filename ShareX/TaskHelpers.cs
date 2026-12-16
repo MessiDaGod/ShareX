@@ -1016,7 +1016,8 @@ namespace ShareX
 
         public static async void OpenScreenColorPicker(TaskSettings taskSettings = null)
         {
-            if (!IsWindowsOrTell(HotkeyType.ScreenColorPicker)) return;
+            // On macOS the picker hands over to the system's own magnifier
+            if (!OperatingSystem.IsMacOS() && !IsWindowsOrTell(HotkeyType.ScreenColorPicker)) return;
 
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
             ScreenColorPickerOptions options = taskSettings.ToolsSettingsReference.ScreenColorPickerOptions;
@@ -1029,7 +1030,8 @@ namespace ShareX
                 if (!string.IsNullOrEmpty(input))
                 {
                     Color color = Color.FromArgb(result.Color.A, result.Color.R, result.Color.G, result.Color.B);
-                    Point position = new Point(result.Position.X, result.Position.Y);
+                    // The magnifier of macOS gives points; the mouse is still where it clicked, and that is in pixels
+                    Point position = OperatingSystem.IsMacOS() ? CaptureHelpers.GetCursorPosition() : new Point(result.Position.X, result.Position.Y);
                     string text = CodeMenuEntryPixelInfo.Parse(input, color, position);
                     ClipboardHelpers.CopyText(text);
 

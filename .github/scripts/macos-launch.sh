@@ -132,7 +132,7 @@ check_retina() {
 
 # Runs while the app started with -PrintScreen is up
 check_capture() {
-    local dir="$1" first reference second before region newest
+    local dir="$1" first reference second before region newest color
 
     if wait_for_shots 1 60; then
         first=$(find "$shots" -name '*.png' | head -1)
@@ -197,6 +197,19 @@ check_capture() {
     fi
     kill -0 "$region" 2>/dev/null && kill -9 "$region" 2>/dev/null
     wait "$region" 2>/dev/null
+
+    # The color picker: macOS shows its magnifier, and a click copies the color under it as text
+    pbcopy < /dev/null
+    "$app" -ScreenColorPicker > "$dir/color-stdout.txt" 2> "$dir/color-stderr.txt" &
+    color=$!
+    sleep 8
+    screencapture -x "$dir/color-open.png"
+    swift "$here/macos-drag.swift" 700 400 700 400 > "$dir/color-click.txt" 2>&1
+    sleep 4
+    echo "capture: the color picker copied: $(pbpaste | head -c 80) (not counted as a failure yet)"
+    osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    kill -0 "$color" 2>/dev/null && kill -9 "$color" 2>/dev/null
+    wait "$color" 2>/dev/null
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"
