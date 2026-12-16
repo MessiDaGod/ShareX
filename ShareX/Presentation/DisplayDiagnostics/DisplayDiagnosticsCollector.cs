@@ -774,8 +774,9 @@ internal static class DisplayDiagnosticsCollector
         Line(report, "Detect windows", YesNo(capture.RegionCaptureOptions.DetectWindows));
         Line(report, "Detect controls", YesNo(capture.RegionCaptureOptions.DetectControls));
         Line(report, "Show magnifier", YesNo(capture.RegionCaptureOptions.ShowMagnifier));
-        // macOS records with FFmpeg whatever the setting says
-        Line(report, "Screen recorder", OperatingSystem.IsMacOS() ? "FFmpeg (avfoundation)" :
+        // macOS records with FFmpeg whatever the setting says, and a video with its own screencapture tool when there is no FFmpeg
+        Line(report, "Screen recorder", OperatingSystem.IsMacOS() ?
+            (System.IO.File.Exists(capture.FFmpegOptions.FFmpegPath) ? "FFmpeg (avfoundation)" : "screencapture (no FFmpeg found; GIF needs FFmpeg)") :
             capture.ScreenRecordUseNative ? "Native" : $"FFmpeg ({capture.FFmpegOptions.VideoSource})");
         Line(report, "Toast monitor", taskSettings.GeneralSettings.ToastWindowMonitor +
             (string.IsNullOrEmpty(taskSettings.GeneralSettings.ToastWindowMonitorDeviceName)
