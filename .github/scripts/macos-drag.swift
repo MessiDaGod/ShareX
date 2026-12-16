@@ -1,13 +1,14 @@
 // Moves the mouse, or drags with it the way a person does: press the left button at one place, move to another, let go.
 // usage: swift macos-drag.swift <x> <y>                  moves the mouse there
+//        swift macos-drag.swift <x> <y> <seconds>        presses there, holds for that long and lets go
 //        swift macos-drag.swift <x1> <y1> <x2> <y2>      drags from the first place to the second
 // The places are in points from the top left corner of the main display.
 import CoreGraphics
 import Foundation
 
 let numbers = CommandLine.arguments.dropFirst().compactMap { Double($0) }
-guard numbers.count == 2 || numbers.count == 4 else {
-    fputs("usage: swift macos-drag.swift <x1> <y1> [<x2> <y2>]\n", stderr)
+guard numbers.count >= 2 && numbers.count <= 4 else {
+    fputs("usage: swift macos-drag.swift <x1> <y1> [<seconds> | <x2> <y2>]\n", stderr)
     exit(2)
 }
 
@@ -29,6 +30,18 @@ post(.mouseMoved, from)
 
 if numbers.count == 2 {
     print("Moved to \(from)")
+    exit(0)
+}
+
+if numbers.count == 3 {
+    usleep(400_000)
+    post(.leftMouseDown, from)
+    // Whoever waits for the press reads this from a file, so it is written out at once
+    print("Pressed at \(from)")
+    fflush(stdout)
+    usleep(UInt32(numbers[2] * 1_000_000))
+    post(.leftMouseUp, from)
+    print("Let go after \(numbers[2]) seconds")
     exit(0)
 }
 

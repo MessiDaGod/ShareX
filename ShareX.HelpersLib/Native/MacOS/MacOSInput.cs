@@ -42,6 +42,30 @@ namespace ShareX.HelpersLib
         private const uint HIDEventTap = 0;
         private const uint ScrollUnitPixel = 0;
 
+        // The mouse itself and every program that posts for it, taken together
+        private const int CombinedSessionState = 0;
+
+        // kCGEventLeftMouseDown, kCGEventRightMouseDown and kCGEventOtherMouseDown, by button
+        private static readonly uint[] MouseDownEvents = { 1, 3, 25 };
+
+        /// <summary>
+        /// Whether a mouse button is held now: 0 is the left button, 1 the right, 2 the middle. Unlike sending, looking
+        /// takes no permission.
+        /// </summary>
+        public static bool IsMouseButtonDown(int button)
+        {
+            return MacOSNative.CGEventSourceButtonState(CombinedSessionState, (uint)button);
+        }
+
+        /// <summary>
+        /// How many times a mouse button has gone down. Two readings that differ show a click that came and went between
+        /// two looks at IsMouseButtonDown.
+        /// </summary>
+        public static uint GetMouseDownCount(int button)
+        {
+            return MacOSNative.CGEventSourceCounterForEventType(CombinedSessionState, MouseDownEvents[button]);
+        }
+
         /// <summary>
         /// Whether macOS lets ShareX send keys and wheel turns. With ask, a ShareX that is not allowed has macOS show its
         /// own prompt, which it does once; the answer is still no until the user has allowed it.

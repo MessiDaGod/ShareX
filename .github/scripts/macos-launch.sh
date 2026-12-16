@@ -3,7 +3,8 @@
 #   first-run    a first run, which has to reach the welcome window
 #   main-window  the welcome window switched off, which has to reach the main window
 #   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture.
-#                A hotkey is pressed, a region is dragged and a region is recorded as well, and what each did is reported
+#                A hotkey is pressed, a region is dragged and recorded, a long text is captured while it scrolls and
+#                the mouse highlighter is switched on as well, and what each did is reported
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
@@ -148,6 +149,34 @@ check_scrolling() {
         osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
     fi
     osascript -e 'tell application "TextEdit" to quit saving no' 2>> "$dir/keys.txt"
+}
+
+# check_highlighter <folder> <label>
+# Switches the mouse highlighter on, holds the left button down on the bare desktop and takes a picture of the screen
+# while it is held, which has to show a ring around the mouse. Then the highlighter is switched off. Fails nothing yet.
+check_highlighter() {
+    local dir="$1" label="$2" hold
+
+    # Finder is brought forward first: switching the highlighter on must not take the keyboard away from it
+    osascript -e 'tell application "Finder" to activate' 2>> "$dir/keys.txt"
+    sleep 2
+    hand_over "$dir" -MouseHighlighter
+    sleep 5
+    echo "$label: highlighter on: in front: $(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true' 2>&1 | head -c 80), windows: $(osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 300)"
+    swift "$here/macos-drag.swift" 20 400 8 > "$dir/highlighter-hold.txt" 2>&1 &
+    hold=$!
+    for _ in $(seq 1 60); do
+        grep -q Pressed "$dir/highlighter-hold.txt" 2>/dev/null && break
+        sleep 1
+    done
+    sleep 2
+    screencapture -x "$dir/highlighter-held.png"
+    wait "$hold" 2>/dev/null
+    echo "$label: highlighter: $(tr '\n' ' ' < "$dir/highlighter-hold.txt")"
+    echo "$label: $(grep -hs "Mouse highlighter" "$personal"/Logs/*.txt | tail -3 | tr '\n' ' ')"
+    hand_over "$dir" -MouseHighlighter
+    sleep 3
+    echo "$label: highlighter off: windows: $(osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 300)"
 }
 
 # Runs while the app is up beside a second display of two pixels to a point
@@ -305,6 +334,9 @@ check_capture() {
     check_recording "$dir" capture ScreenRecorderGIF 200 200 500 400 "300 by 200"
 
     check_scrolling "$dir" capture
+
+    # Last, because a press on the desktop brings Finder forward
+    check_highlighter "$dir" capture
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"

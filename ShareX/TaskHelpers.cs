@@ -225,7 +225,7 @@ namespace ShareX
                     OpenClassicRuler(safeTaskSettings);
                     break;
                 case HotkeyType.MouseHighlighter:
-                    if (!IsWindowsOrTell(job)) break;
+                    if (!OperatingSystem.IsMacOS() && !IsWindowsOrTell(job)) break;
                     MouseHighlighterManager.Toggle(safeTaskSettings.ToolsSettingsReference.MouseHighlighterOptions);
                     break;
                 case HotkeyType.PinToScreen:
@@ -2074,7 +2074,7 @@ namespace ShareX
 
         public static void OpenMouseHighlighter(TaskSettings taskSettings = null)
         {
-            if (!IsWindowsOrTell(HotkeyType.MouseHighlighter)) return;
+            if (!OperatingSystem.IsMacOS() && !IsWindowsOrTell(HotkeyType.MouseHighlighter)) return;
 
             taskSettings ??= ApplicationState.DefaultTaskSettings;
             ToolsIntegration.ShowMouseHighlighterWindow(taskSettings.ToolsSettingsReference.MouseHighlighterOptions,

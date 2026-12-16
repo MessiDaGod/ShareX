@@ -176,9 +176,16 @@ namespace ShareX
             bar.Show();
 
             string path = null;
+            IDisposable highlighter = null;
 
             try
             {
+                if (settings.ScreenRecordMouseHighlighter)
+                {
+                    // Clicks are shown for as long as the recording runs
+                    highlighter = await ShareX.Tools.MouseHighlighterManager.BeginRecordingAsync(taskSettings.ToolsSettingsReference.MouseHighlighterOptions);
+                }
+
                 path = await Task.Run(() => Record(taskSettings, metadata, area, fps, twoPass, bar, frame));
             }
             catch (Exception e)
@@ -188,6 +195,7 @@ namespace ShareX
             }
             finally
             {
+                highlighter?.Dispose();
                 bar.CloseBar();
                 frame.CloseFrame();
                 screenRecorder?.Dispose();

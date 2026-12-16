@@ -116,6 +116,14 @@ namespace ShareX.HelpersLib
         [return: MarshalAs(UnmanagedType.I1)]
         public static extern bool CGRequestPostEventAccess();
 
+        // What a mouse button is doing, and how many events of a kind there have been. Neither takes a permission
+        [DllImport(CoreGraphics)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool CGEventSourceButtonState(int stateID, uint button);
+
+        [DllImport(CoreGraphics)]
+        public static extern uint CGEventSourceCounterForEventType(int stateID, uint eventType);
+
         // Not CGEventCreateScrollWheelEvent: that one takes its wheels as variable arguments, which Apple silicon passes
         // on the stack, where a call from .NET does not put them.
         [DllImport(CoreGraphics)]

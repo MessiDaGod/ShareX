@@ -30,9 +30,6 @@ namespace ShareX.Tools;
 
 public static class MouseHighlighterManager
 {
-    // The service is made in one place, ApplyState, and only on Windows. On another system the field stays null, which the
-    // analyzer cannot follow, so its platform check is switched off for the uses of the field in this file.
-#pragma warning disable CA1416
     private static MouseHighlighterService? _service;
     private static MouseHighlighterOptions? _manualOptions;
     private static RecordingSession? _recordingSession;
@@ -161,9 +158,9 @@ public static class MouseHighlighterManager
             _service?.Dispose();
             _service = null;
         }
-        else if (!OperatingSystem.IsWindows())
+        else if (!OperatingSystem.IsWindows() && !OperatingSystem.IsMacOS())
         {
-            // The mouse hook and the layered overlay are Windows services
+            // The service can follow the mouse and draw over the screen on Windows and on macOS, and nowhere else yet
         }
         else if (_service == null)
         {

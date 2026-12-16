@@ -249,6 +249,12 @@ namespace ShareX.HelpersLib
 
         public static Point GetCursorPosition()
         {
+            return GetCursorPosition(GetDisplays());
+        }
+
+        /// <summary>Where the cursor is among displays read earlier, for a caller that asks many times a second.</summary>
+        public static Point GetCursorPosition(MacOSDisplay[] displays)
+        {
             IntPtr eventRef = MacOSNative.CGEventCreate(IntPtr.Zero);
 
             if (eventRef == IntPtr.Zero)
@@ -259,7 +265,7 @@ namespace ShareX.HelpersLib
             try
             {
                 MacOSNative.CGPoint location = MacOSNative.CGEventGetLocation(eventRef);
-                return PointsToPixels(GetDisplays(), location.X, location.Y);
+                return PointsToPixels(displays, location.X, location.Y);
             }
             finally
             {

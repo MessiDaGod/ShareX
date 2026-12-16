@@ -40,15 +40,25 @@ internal sealed class MouseHighlight
     public bool Crosshairs { get; init; }
 }
 
+// The two things that differ by system: where a button press comes from, and what the highlights are drawn on.
+internal interface IMouseHighlighterInputSource : IDisposable
+{
+    Exception? Failure { get; }
+}
+
+internal interface IMouseHighlighterOverlay : IDisposable
+{
+    void Refresh();
+}
+
 // Animation state stays on the Avalonia UI thread. The mouse hook has its own
 // message loop and only communicates through the nonblocking input buffer.
-[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class MouseHighlighterService : IDisposable
 {
-    private readonly List<MouseHighlighterOverlayWindow> _windows = [];
+    private readonly List<IMouseHighlighterOverlay> _windows = [];
     private readonly List<MouseHighlight> _highlights = [];
     private readonly DispatcherTimer _timer;
-    private readonly MouseHighlighterMouseHook? _hook;
+    private readonly IMouseHighlighterInputSource? _hook;
     private readonly MouseHighlighterInputBuffer _input;
     private readonly Window _screenProbe = new();
     private readonly long _startTimestamp = Stopwatch.GetTimestamp();
@@ -69,7 +79,8 @@ internal sealed class MouseHighlighterService : IDisposable
         _timer.Tick += OnTick;
         try
         {
-            _hook = new MouseHighlighterMouseHook(_input);
+            if (OperatingSystem.IsWindows()) _hook = new MouseHighlighterMouseHook(_input);
+            else if (OperatingSystem.IsMacOS()) _hook = new MacOSMouseHighlighterInput(_input);
             CreateOverlays();
             _screenProbe.Screens.Changed += OnScreensChanged;
             _timer.Start();
@@ -94,6 +105,18 @@ internal sealed class MouseHighlighterService : IDisposable
     {
         // Each monitor has its own window and scale. Coordinates and option
         // sizes stay in physical pixels, including monitors left of the origin.
+        if (OperatingSystem.IsMacOS())
+        {
+            // Avalonia gives a display's bounds in points there, and the mouse is followed in pixels
+            foreach (MacOSDisplay display in MacOSDesktop.GetDisplays())
+            {
+                MacOSMouseHighlighterOverlay window = new(this, display);
+                _windows.Add(window);
+                window.Refresh();
+            }
+            return;
+        }
+        if (!OperatingSystem.IsWindows()) return;
         foreach (var screen in _screenProbe.Screens.All)
         {
             MouseHighlighterOverlayWindow window = new(this, screen.Bounds);
@@ -106,7 +129,7 @@ internal sealed class MouseHighlighterService : IDisposable
     {
         try
         {
-            foreach (MouseHighlighterOverlayWindow window in _windows) window.Dispose();
+            foreach (IMouseHighlighterOverlay window in _windows) window.Dispose();
             _windows.Clear();
             CreateOverlays();
         }
@@ -202,7 +225,7 @@ internal sealed class MouseHighlighterService : IDisposable
         }
         try
         {
-            foreach (MouseHighlighterOverlayWindow window in _windows) window.Refresh();
+            foreach (IMouseHighlighterOverlay window in _windows) window.Refresh();
         }
         catch (Exception ex) { MouseHighlighterManager.StopOnError(this, ex); }
     }
@@ -213,7 +236,7 @@ internal sealed class MouseHighlighterService : IDisposable
         _timer.Tick -= OnTick;
         _hook?.Dispose();
         _screenProbe.Screens.Changed -= OnScreensChanged;
-        foreach (MouseHighlighterOverlayWindow window in _windows) window.Dispose();
+        foreach (IMouseHighlighterOverlay window in _windows) window.Dispose();
         _screenProbe.Close();
         _windows.Clear();
         _highlights.Clear();

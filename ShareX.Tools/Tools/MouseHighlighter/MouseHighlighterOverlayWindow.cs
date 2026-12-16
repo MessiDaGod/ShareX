@@ -35,7 +35,7 @@ namespace ShareX.Tools;
 // A native layered window gives both per-pixel alpha and reliable click-through
 // behavior without changing Avalonia's renderer or the application's DPI mode.
 [System.Runtime.Versioning.SupportedOSPlatform("windows")]
-internal sealed class MouseHighlighterOverlayWindow : IDisposable
+internal sealed class MouseHighlighterOverlayWindow : IMouseHighlighterOverlay
 {
     private readonly MouseHighlighterService _service;
     private readonly Rectangle _screenBounds;
