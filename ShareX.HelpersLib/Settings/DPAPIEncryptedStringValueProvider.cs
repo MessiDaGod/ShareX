@@ -31,6 +31,7 @@ namespace ShareX.HelpersLib
     public class DPAPIEncryptedStringValueProvider : IValueProvider
     {
         private const string encryptedTag = "$DPAPIEncrypted$";
+        private const string macOSEncryptedTag = "$MacOSEncrypted$";
 
         private PropertyInfo targetProperty;
 
@@ -53,6 +54,15 @@ namespace ShareX.HelpersLib
                 {
                 }
             }
+            else if (!string.IsNullOrEmpty(value) && System.OperatingSystem.IsMacOS())
+            {
+                string encrypted = MacOSSecretBox.Encrypt(value);
+
+                if (encrypted != null)
+                {
+                    value = macOSEncryptedTag + encrypted;
+                }
+            }
 
             return value;
         }
@@ -72,6 +82,10 @@ namespace ShareX.HelpersLib
                 {
                     text = null;
                 }
+            }
+            else if (!string.IsNullOrEmpty(text) && text.StartsWith(macOSEncryptedTag))
+            {
+                text = System.OperatingSystem.IsMacOS() ? MacOSSecretBox.Decrypt(text.Substring(macOSEncryptedTag.Length)) : null;
             }
 
             targetProperty.SetValue(target, text);
