@@ -90,7 +90,7 @@ public partial class RulerWindow : Window
             System.Drawing.Point mouse = CaptureHelpers.GetCursorPosition();
             Screen display = Screens.ScreenFromPixel(new PixelPoint(mouse.X, mouse.Y)) ?? screens[0];
             bounds = display.GetPixelBounds();
-            scaling = display.Scaling;
+            scaling = display.GetPixelScaling();
         }
         else
         {

@@ -111,6 +111,18 @@ window_names() {
     osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 400
 }
 
+# Waits for the window a region is dragged in, for up to 30 seconds, and then a little longer for it to take the mouse.
+# A drag that comes before the window selects nothing, and a slow Mac takes its time with it
+wait_for_selection() {
+    local tries=0
+
+    while [ "$tries" -lt 30 ] && ! window_names | grep -q "Region capture"; do
+        tries=$((tries + 1))
+        sleep 1
+    done
+    sleep 5
+}
+
 # ui_element <click|find|locate> <window name, or "*"> <name, or a role and a number such as "AXButton 2">
 # Looks through everything in a ShareX window for the element whose accessibility name, title, description, help or value
 # is the one given, or for the given element of a role, counted in the window's order. Clicks it, says it is there or
@@ -234,7 +246,7 @@ check_recording() {
     touch "$dir/record-mark"
     sleep 1
     hand_over "$dir" "-$job"
-    sleep 8
+    wait_for_selection
     swift "$here/macos-drag.swift" "$4" "$5" "$6" "$7" > "$dir/$job-drag.txt" 2>&1
     sleep 10
     screencapture -x "$dir/$job-recording.png"
@@ -282,7 +294,7 @@ check_pause() {
     touch "$dir/record-mark"
     sleep 1
     hand_over "$dir" -ScreenRecorder
-    sleep 8
+    wait_for_selection
     swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/pause-drag.txt" 2>&1
     sleep 6
     hand_over "$dir" -PauseScreenRecording
@@ -328,7 +340,7 @@ check_restart() {
     touch "$dir/restart-mark"
     sleep 1
     hand_over "$dir" -ScreenRecorder
-    sleep 8
+    wait_for_selection
     swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/restart-drag.txt" 2>&1
     sleep 6
     # By its name, else as the bar's second button: Pause, Restart, Stop, Abort
@@ -369,7 +381,7 @@ check_noffmpeg() {
     touch "$dir/noffmpeg-mark"
     sleep 1
     hand_over "$dir" -ScreenRecorder
-    sleep 8
+    wait_for_selection
     swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/noffmpeg-drag.txt" 2>&1
     sleep 8
     screencapture -x "$dir/noffmpeg-recording.png"
@@ -637,30 +649,38 @@ raise_window() {
     sleep 1
 }
 
+# print_diagnostics <folder> <label> <the main window's name>: opens Display diagnostics from the main window's Debug
+# menu, has it copy its report and prints the report
+print_diagnostics() {
+    local dir="$1" label="$2" main="$3" diagnostics="ShareX - Display diagnostics"
+
+    raise_window "$main"
+    echo "$label: Debug: $(click_element "$main" Debug)"
+    sleep 3
+    screencapture -x "$dir/$label-debug-menu.png"
+    echo "$label: Display diagnostics in its menu: $(click_element "*" "Display diagnostics...")"
+    sleep 8
+    echo "$label: after Display diagnostics: windows: $(window_names)"
+    screencapture -x "$dir/$label-diagnostics.png"
+    printf 'not copied' | pbcopy
+    echo "$label: Copy to clipboard: $(ui_element click "$diagnostics" "Copy to clipboard")"
+    sleep 3
+    echo "$label: the report, $(pbpaste | wc -l | tr -d ' ') lines:"
+    pbpaste | cut -c1-200 | head -120 | sed "s/^/$label: report: /"
+}
+
 # check_windows <folder>: runs while the main window is up. Opens Display diagnostics, Hotkey settings and Task settings
 # from the main window's list and keeps a picture of each, the Task settings page by page, to look for what does not
 # belong on a Mac. Display diagnostics is asked to copy its report, which is printed. Fails nothing
 check_windows() {
-    local dir="$1" main page log lines task="ShareX - Task settings" diagnostics="ShareX - Display diagnostics"
+    local dir="$1" main page log lines task="ShareX - Task settings"
 
     log=$(ls "$personal"/Logs/*.txt 2>/dev/null | head -1)
     lines=$(wc -l < "$log" | tr -d ' ')
     main=$(osascript -e 'tell application "System Events" to get name of first window of (first process whose name is "ShareX")' 2>&1 | head -c 100)
     echo "windows: the main window is named: $main"
 
-    raise_window "$main"
-    echo "windows: Debug: $(click_element "$main" Debug)"
-    sleep 3
-    screencapture -x "$dir/windows-debug-menu.png"
-    echo "windows: Display diagnostics in its menu: $(click_element "*" "Display diagnostics...")"
-    sleep 8
-    echo "windows: after Display diagnostics: windows: $(window_names)"
-    screencapture -x "$dir/windows-diagnostics.png"
-    printf 'not copied' | pbcopy
-    echo "windows: Copy to clipboard: $(ui_element click "$diagnostics" "Copy to clipboard")"
-    sleep 3
-    echo "windows: the report, $(pbpaste | wc -l | tr -d ' ') lines:"
-    pbpaste | cut -c1-200 | head -120 | sed 's/^/windows: report: /'
+    print_diagnostics "$dir" windows "$main"
 
     raise_window "$main"
     echo "windows: Hotkey settings: $(click_element "$main" "Hotkey settings...")"
@@ -832,7 +852,7 @@ check_sound() {
 
 # Runs while the app is up beside a second display of two pixels to a point
 check_retina() {
-    local dir="$1" second left top width height pixels_wide pixels_high shot region
+    local dir="$1" second left top width height pixels_wide pixels_high shot region main ruler
 
     second=$(awk '$8 == "other" { print; exit }' "$out/retina-displays.txt")
     if [ -z "$second" ]; then
@@ -840,6 +860,12 @@ check_retina() {
         return
     fi
     read -r _ left top width height pixels_wide pixels_high _ <<< "$second"
+
+    # What the app and Avalonia make of the two displays, and then its window is closed again
+    main=$(osascript -e 'tell application "System Events" to get name of first window of (first process whose name is "ShareX")' 2>&1 | head -c 100)
+    print_diagnostics "$dir" retina "$main"
+    osascript -e 'tell application "System Events" to tell (first process whose name is "ShareX") to click (first button of window "ShareX - Display diagnostics" whose subrole is "AXCloseButton")' > /dev/null 2>&1
+    sleep 2
 
     touch "$dir/mark"
     sleep 1
@@ -886,6 +912,18 @@ check_retina() {
     wait "$region" 2>/dev/null
 
     check_recording "$dir" retina ScreenRecorder $((left + 200)) $((top + 200)) $((left + 600)) $((top + 500)) "400 by 300 points, which is 800 by 600 pixels there"
+
+    # A ruler covers the display the mouse is on and no more, so its window has to be that display's size in points
+    swift "$here/macos-drag.swift" $((left + width / 2)) $((top + height / 2)) > /dev/null 2>&1
+    for ruler in Ruler ClassicRuler; do
+        hand_over "$dir" "-$ruler"
+        sleep 6
+        echo "retina: $ruler with the mouse on the second display, which is at $left $top and is $width by $height points: windows: $(window_places)"
+        screencapture -x "$dir/$ruler-main.png" "$dir/$ruler-second.png"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+        sleep 2
+    done
+    echo "retina: after the rulers: windows: $(window_names)"
 
     # The region picture pinned and in the editor, with the mouse on the Retina display. A picture of 800 by 600 pixels
     # taken there is 400 by 300 points on it. The pictures of the two displays are for a person to look at

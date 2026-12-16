@@ -1226,12 +1226,13 @@ public partial class RegionCaptureWindow : Window
     /// </summary>
     private double GetMonitorScaleFactor(PixelPoint desktopPoint)
     {
-        return GetMonitorScaling(desktopPoint) / GetWindowScaling();
+        // macOS sizes a window in points on every display it is on, so there nothing is rescaled
+        return OperatingSystem.IsMacOS() ? 1 : GetMonitorScaling(desktopPoint) / GetWindowScaling();
     }
 
     private double GetMonitorScaleFactor(Point imagePoint)
     {
-        return GetMonitorScaling(imagePoint) / GetWindowScaling();
+        return OperatingSystem.IsMacOS() ? 1 : GetMonitorScaling(imagePoint) / GetWindowScaling();
     }
 
     /// <summary>Recreates the custom cursors when the pointer moves to a monitor with different scaling, so they keep their size.</summary>

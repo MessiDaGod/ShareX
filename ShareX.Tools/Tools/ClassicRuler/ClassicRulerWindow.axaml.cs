@@ -96,7 +96,7 @@ public partial class ClassicRulerWindow : Window
             DrawingPoint mouse = CaptureHelpers.GetCursorPosition();
             Screen display = Screens.ScreenFromPixel(new PixelPoint(mouse.X, mouse.Y)) ?? screens[0];
             displays = [display.GetPixelBounds()];
-            scaling = display.Scaling;
+            scaling = display.GetPixelScaling();
         }
         else
         {

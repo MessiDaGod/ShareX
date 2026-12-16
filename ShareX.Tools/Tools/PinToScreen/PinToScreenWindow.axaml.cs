@@ -100,9 +100,20 @@ public partial class PinToScreenWindow : Window
         PixelPoint anchor = _requestedLocation.HasValue
             ? new PixelPoint(_requestedLocation.Value.X, _requestedLocation.Value.Y)
             : new PixelPoint(workingArea.X + workingArea.Width / 2, workingArea.Y + workingArea.Height / 2);
-        double scaling = Screens.ScreenFromPixel(anchor)?.Scaling ?? RenderScaling;
+        double scaling = Screens.GetScalingAtPixel(anchor);
+
+        if (scaling <= 0)
+        {
+            scaling = RenderScaling;
+        }
 
         ResizeWindow(keepCenter: false, scaling);
+
+        if (OperatingSystem.IsMacOS())
+        {
+            DebugHelper.WriteLine($"Pinned image of {_bitmap.PixelSize.Width} by {_bitmap.PixelSize.Height} pixels: the display it goes to has {scaling} pixels to a point, " +
+                $"Avalonia gives that screen {Screens.ScreenFromPixel(anchor)?.Scaling.ToString() ?? "no screen"} and the window opened at {RenderScaling}.");
+        }
 
         System.Drawing.Point location;
         if (_requestedLocation.HasValue)
@@ -148,7 +159,24 @@ public partial class PinToScreenWindow : Window
         }
     }
 
-    private void ResizeWindow(bool keepCenter) => ResizeWindow(keepCenter, RenderScaling);
+    private void ResizeWindow(bool keepCenter) => ResizeWindow(keepCenter, GetWindowScaling());
+
+    // The scaling of the screen the window is on. On macOS the display under the window's corner is asked, so that the
+    // size holds whatever the window was told when it moved there from another display
+    private double GetWindowScaling()
+    {
+        if (OperatingSystem.IsMacOS() && _opened)
+        {
+            double scaling = Screens.GetScalingAtPixel(ScreenPixels.ToPixel(Position));
+
+            if (scaling > 0)
+            {
+                return scaling;
+            }
+        }
+
+        return RenderScaling;
+    }
 
     private void ResizeWindow(bool keepCenter, double scaling)
     {

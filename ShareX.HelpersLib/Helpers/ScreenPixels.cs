@@ -80,7 +80,44 @@ namespace ShareX.HelpersLib
             }
 
             MacOSDisplay display = MacOSDesktop.Displays.FirstOrDefault(x => x.Pixels.Contains(pixel.X, pixel.Y));
-            return display == null ? null : screens.All.FirstOrDefault(x => GetDisplayID(x) == display.ID);
+
+            if (display == null)
+            {
+                return null;
+            }
+
+            return screens.All.FirstOrDefault(x => GetDisplayID(x) == display.ID) ?? screens.All.FirstOrDefault(x => IsAt(x, display));
+        }
+
+        /// <summary>
+        /// How many pixels one device-independent unit of a window is wide on a screen. Avalonia's own figure for a screen
+        /// is not relied on for this on macOS: the display is asked, and a Retina display answers 2.
+        /// </summary>
+        public static double GetPixelScaling(this Screen screen)
+        {
+            if (!OperatingSystem.IsMacOS())
+            {
+                return screen.Scaling;
+            }
+
+            MacOSDisplay display = GetDisplay(screen);
+            return display == null || display.Scale <= 0 ? screen.Scaling : display.Scale;
+        }
+
+        /// <summary>
+        /// How many pixels one device-independent unit of a window is wide on the screen a pixel is on, or 0 when the
+        /// pixel is on no screen. macOS is asked about the display itself, which knows it whichever screen a window was
+        /// opened on.
+        /// </summary>
+        public static double GetScalingAtPixel(this Screens screens, PixelPoint pixel)
+        {
+            if (!OperatingSystem.IsMacOS())
+            {
+                return screens.ScreenFromPoint(pixel)?.Scaling ?? 0;
+            }
+
+            MacOSDisplay display = MacOSDesktop.Displays.FirstOrDefault(x => x.Pixels.Contains(pixel.X, pixel.Y));
+            return display == null ? 0 : display.Scale;
         }
 
         /// <summary>A screen's bounds in pixels.</summary>
@@ -91,8 +128,7 @@ namespace ShareX.HelpersLib
                 return screen.Bounds;
             }
 
-            uint id = GetDisplayID(screen);
-            MacOSDisplay display = MacOSDesktop.Displays.FirstOrDefault(x => x.ID == id);
+            MacOSDisplay display = GetDisplay(screen);
 
             if (display == null)
             {
@@ -117,6 +153,22 @@ namespace ShareX.HelpersLib
             return new PixelRect(pixels.X + (int)Math.Round((screen.WorkingArea.X - screen.Bounds.X) * scaleX),
                 pixels.Y + (int)Math.Round((screen.WorkingArea.Y - screen.Bounds.Y) * scaleY),
                 (int)Math.Round(screen.WorkingArea.Width * scaleX), (int)Math.Round(screen.WorkingArea.Height * scaleY));
+        }
+
+        // The display an Avalonia screen is, found by its number and failing that by where it is
+        private static MacOSDisplay GetDisplay(Screen screen)
+        {
+            uint id = GetDisplayID(screen);
+            MacOSDisplay[] displays = MacOSDesktop.Displays;
+
+            return displays.FirstOrDefault(x => x.ID == id) ?? displays.FirstOrDefault(x => IsAt(screen, x));
+        }
+
+        // Avalonia gives a screen's bounds in points on macOS, as the display does
+        private static bool IsAt(Screen screen, MacOSDisplay display)
+        {
+            return Math.Abs(screen.Bounds.X - display.Points.X) < 1 && Math.Abs(screen.Bounds.Y - display.Points.Y) < 1 &&
+                Math.Abs(screen.Bounds.Width - display.Points.Width) < 1 && Math.Abs(screen.Bounds.Height - display.Points.Height) < 1;
         }
 
         // On macOS the handle of an Avalonia screen is the display's number
