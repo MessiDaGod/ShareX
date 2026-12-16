@@ -1131,7 +1131,7 @@ public partial class RegionCaptureWindow : Window
         if (!saved.IsEmpty)
         {
             PixelPoint savedPoint = new(saved.X, saved.Y);
-            if (Screens.All.Any(screen => screen.Bounds.Contains(savedPoint)))
+            if (Screens.All.Any(screen => screen.GetPixelBounds().Contains(savedPoint)))
             {
                 SetCaptureToolbarAnchor(
                     (saved.X - _request.ScreenBounds.X) / scale,
@@ -1140,15 +1140,16 @@ public partial class RegionCaptureWindow : Window
             }
         }
 
-        Screen? screen = Screens.ScreenFromPoint(desktopPoint);
+        Screen? screen = Screens.ScreenFromPixel(desktopPoint);
         if (screen == null)
         {
             return;
         }
 
-        _captureToolbarScreenBounds = screen.Bounds;
-        double monitorCenterX = screen.Bounds.X - _request.ScreenBounds.X + screen.Bounds.Width / 2d;
-        double monitorTop = screen.Bounds.Y - _request.ScreenBounds.Y;
+        PixelRect screenBounds = screen.GetPixelBounds();
+        _captureToolbarScreenBounds = screenBounds;
+        double monitorCenterX = screenBounds.X - _request.ScreenBounds.X + screenBounds.Width / 2d;
+        double monitorTop = screenBounds.Y - _request.ScreenBounds.Y;
         SetCaptureToolbarAnchor(monitorCenterX / scale, monitorTop / scale);
     }
 
@@ -1205,7 +1206,7 @@ public partial class RegionCaptureWindow : Window
     /// <summary>Scaling of the monitor at the given desktop point, or of the window when the point is not on a monitor.</summary>
     private double GetMonitorScaling(PixelPoint desktopPoint)
     {
-        double scaling = Screens.ScreenFromPoint(desktopPoint)?.Scaling ?? 0;
+        double scaling = Screens.ScreenFromPixel(desktopPoint)?.Scaling ?? 0;
         return double.IsFinite(scaling) && scaling > 0 ? scaling : GetWindowScaling();
     }
 
@@ -2106,18 +2107,19 @@ public partial class RegionCaptureWindow : Window
         PixelPoint desktopPoint = new PixelPoint(
             _request.ScreenBounds.X + (int)Math.Floor(imagePoint.X),
             _request.ScreenBounds.Y + (int)Math.Floor(imagePoint.Y));
-        Screen? screen = Screens.ScreenFromPoint(desktopPoint);
+        Screen? screen = Screens.ScreenFromPixel(desktopPoint);
         if (screen == null)
         {
             return windowBounds;
         }
 
         double scale = Math.Max(1, RenderScaling);
+        PixelRect screenBounds = screen.GetPixelBounds();
         Rect monitorBounds = new Rect(
-            (screen.Bounds.X - _request.ScreenBounds.X) / scale,
-            (screen.Bounds.Y - _request.ScreenBounds.Y) / scale,
-            screen.Bounds.Width / scale,
-            screen.Bounds.Height / scale).Intersect(windowBounds);
+            (screenBounds.X - _request.ScreenBounds.X) / scale,
+            (screenBounds.Y - _request.ScreenBounds.Y) / scale,
+            screenBounds.Width / scale,
+            screenBounds.Height / scale).Intersect(windowBounds);
         return monitorBounds.Width > 0 && monitorBounds.Height > 0 ? monitorBounds : windowBounds;
     }
 
@@ -2268,17 +2270,18 @@ public partial class RegionCaptureWindow : Window
         PixelPoint desktopPoint = new PixelPoint(
             _request.ScreenBounds.X + (int)Math.Round(_lastPointerPoint.X),
             _request.ScreenBounds.Y + (int)Math.Round(_lastPointerPoint.Y));
-        Screen? screen = Screens.ScreenFromPoint(desktopPoint);
+        Screen? screen = Screens.ScreenFromPixel(desktopPoint);
         if (screen == null)
         {
             return;
         }
 
+        PixelRect screenBounds = screen.GetPixelBounds();
         Rect relative = new Rect(
-            screen.Bounds.X - _request.ScreenBounds.X,
-            screen.Bounds.Y - _request.ScreenBounds.Y,
-            screen.Bounds.Width,
-            screen.Bounds.Height);
+            screenBounds.X - _request.ScreenBounds.X,
+            screenBounds.Y - _request.ScreenBounds.Y,
+            screenBounds.Width,
+            screenBounds.Height);
         Complete(RegionSelectionOverlay.Intersect(relative,
             new Rect(0, 0, _imageWidth, _imageHeight)),
             includeWindowInfo: false);
@@ -2614,7 +2617,7 @@ public partial class RegionCaptureWindow : Window
         }
 
         System.Drawing.Point anchor = RegionCaptureFixedScale.GetDpiAnchor(_request.ScreenBounds);
-        return Screens.ScreenFromPoint(new PixelPoint(anchor.X, anchor.Y))?.Scaling ?? Screens.Primary?.Scaling ?? 1;
+        return Screens.ScreenFromPixel(new PixelPoint(anchor.X, anchor.Y))?.Scaling ?? Screens.Primary?.Scaling ?? 1;
     }
 
     private static byte GetDimAlpha(RegionCaptureOptions options)

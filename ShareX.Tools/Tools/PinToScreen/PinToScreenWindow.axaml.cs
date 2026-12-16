@@ -100,7 +100,7 @@ public partial class PinToScreenWindow : Window
         PixelPoint anchor = _requestedLocation.HasValue
             ? new PixelPoint(_requestedLocation.Value.X, _requestedLocation.Value.Y)
             : new PixelPoint(workingArea.X + workingArea.Width / 2, workingArea.Y + workingArea.Height / 2);
-        double scaling = Screens.ScreenFromPoint(anchor)?.Scaling ?? RenderScaling;
+        double scaling = Screens.ScreenFromPixel(anchor)?.Scaling ?? RenderScaling;
 
         ResizeWindow(keepCenter: false, scaling);
 
@@ -116,7 +116,7 @@ public partial class PinToScreenWindow : Window
             location = Helpers.GetPosition(Options.Placement, Options.PlacementOffset, workingArea, size);
         }
 
-        Position = new PixelPoint(location.X, location.Y);
+        Position = ScreenPixels.ToWindowPosition(new PixelPoint(location.X, location.Y));
     }
 
     private void OnScalingChanged(object? sender, EventArgs e)
@@ -183,9 +183,11 @@ public partial class PinToScreenWindow : Window
 
         if (keepCenter && previousSize.Width > 0 && previousSize.Height > 0)
         {
+            // The sizes are in pixels. A window is placed in pixels on Windows and in points on macOS.
+            double pixelsPerUnit = OperatingSystem.IsMacOS() ? scaling : 1;
             Position = new PixelPoint(
-                previousPosition.X + (previousSize.Width - windowSize.Width) / 2,
-                previousPosition.Y + (previousSize.Height - windowSize.Height) / 2);
+                previousPosition.X + (int)Math.Round((previousSize.Width - windowSize.Width) / 2 / pixelsPerUnit),
+                previousPosition.Y + (int)Math.Round((previousSize.Height - windowSize.Height) / 2 / pixelsPerUnit));
         }
 
         _scaleText.Text = $"{_imageScale}%";

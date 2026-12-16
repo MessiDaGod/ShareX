@@ -194,7 +194,8 @@ namespace ShareX.ImageEditor.Presentation.Controls
 
         private async void OnScreenColorPickerClick(object? sender, RoutedEventArgs e)
         {
-            if (_isScreenColorPickerOpen)
+            // The picker reads the screen through Windows calls
+            if (_isScreenColorPickerOpen || !OperatingSystem.IsWindows())
             {
                 return;
             }

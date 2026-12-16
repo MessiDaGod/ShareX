@@ -64,8 +64,8 @@ public partial class MonitorTestWindow : Window
         if (screen != null)
         {
             Position = screen.Bounds.Position;
-            Width = screen.Bounds.Width / screen.Scaling;
-            Height = screen.Bounds.Height / screen.Scaling;
+            Width = screen.Bounds.Width / screen.GetUnitScaling();
+            Height = screen.Bounds.Height / screen.GetUnitScaling();
         }
 
         Activate();

@@ -1016,6 +1016,8 @@ namespace ShareX
 
         public static async void OpenScreenColorPicker(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.ScreenColorPicker)) return;
+
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
             ScreenColorPickerOptions options = taskSettings.ToolsSettingsReference.ScreenColorPickerOptions;
             ScreenColorPickerResult result = await ToolsIntegration.PickScreenColorAsync(options);
@@ -2010,11 +2012,15 @@ namespace ShareX
 
         public static void OpenRuler(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.Ruler)) return;
+
             ToolsIntegration.ShowRulerWindow();
         }
 
         public static void OpenClassicRuler(TaskSettings taskSettings = null)
         {
+            if (!IsWindowsOrTell(HotkeyType.ClassicRuler)) return;
+
             taskSettings ??= ApplicationState.DefaultTaskSettings;
             RegionCaptureOptions options = taskSettings.CaptureSettings.RegionCaptureOptions;
 

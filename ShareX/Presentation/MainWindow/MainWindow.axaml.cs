@@ -264,7 +264,7 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         CloseActiveContextMenu();
 
         System.Drawing.Point cursorPosition = CaptureHelpers.GetCursorPosition();
-        PixelPoint anchorPosition = new(cursorPosition.X, cursorPosition.Y);
+        PixelPoint anchorPosition = ScreenPixels.ToWindowPosition(new PixelPoint(cursorPosition.X, cursorPosition.Y));
         Window anchor = CreateTrayMenuAnchor(anchorPosition);
         _trayMenuAnchor = anchor;
         anchor.Deactivated += OnTrayMenuAnchorDeactivated;
@@ -2651,14 +2651,14 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void CenterOnActiveScreen()
     {
         DrawingPoint cursorPosition = CaptureHelpers.GetCursorPosition();
-        Avalonia.Platform.Screen? screen = Screens.ScreenFromPoint(new PixelPoint(cursorPosition.X, cursorPosition.Y)) ?? Screens.Primary;
+        Avalonia.Platform.Screen? screen = Screens.ScreenFromPixel(new PixelPoint(cursorPosition.X, cursorPosition.Y)) ?? Screens.Primary;
         if (screen == null)
         {
             return;
         }
 
         PixelRect workingArea = screen.WorkingArea;
-        PixelSize size = PixelSize.FromSize(new Size(Width, Height), screen.Scaling);
+        PixelSize size = PixelSize.FromSize(new Size(Width, Height), screen.GetUnitScaling());
         Position = new PixelPoint(workingArea.X + (workingArea.Width - size.Width) / 2, workingArea.Y + (workingArea.Height - size.Height) / 2);
     }
 

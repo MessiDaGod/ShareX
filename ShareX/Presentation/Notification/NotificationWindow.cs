@@ -345,8 +345,8 @@ public partial class NotificationWindow : Window
         }
 
         PixelRect area = screen.WorkingArea;
-        PixelSize size = PixelSize.FromSize(Bounds.Size, screen.Scaling);
-        int offset = Math.Max(0, _config.Offset) - (int)Math.Round(ShadowMargin * screen.Scaling);
+        PixelSize size = PixelSize.FromSize(Bounds.Size, screen.GetUnitScaling());
+        int offset = Math.Max(0, _config.Offset) - (int)Math.Round(ShadowMargin * screen.GetUnitScaling());
         int x = GetHorizontalPosition(_config.Placement, area, size.Width, offset);
         int y = GetVerticalPosition(_config.Placement, area, size.Height, offset);
         Position = new PixelPoint(x, y);
@@ -367,7 +367,7 @@ public partial class NotificationWindow : Window
         else if (monitor == ToastWindowMonitor.ActiveMonitor)
         {
             System.Drawing.Point cursor = CaptureHelpers.GetCursorPosition();
-            Screen? cursorScreen = Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y));
+            Screen? cursorScreen = Screens.ScreenFromPixel(new PixelPoint(cursor.X, cursor.Y));
             if (cursorScreen != null)
             {
                 return cursorScreen;
@@ -452,7 +452,7 @@ public partial class NotificationWindow : Window
         PixelPoint topLeft = NotificationCard.PointToScreen(default);
         PixelPoint bottomRight = NotificationCard.PointToScreen(
             new Point(NotificationCard.Bounds.Width, NotificationCard.Bounds.Height));
-        System.Drawing.Point cursor = CaptureHelpers.GetCursorPosition();
+        System.Drawing.Point cursor = CaptureHelpers.GetCursorWindowPosition();
         bool isInside = cursor.X >= topLeft.X && cursor.X < bottomRight.X &&
             cursor.Y >= topLeft.Y && cursor.Y < bottomRight.Y;
 

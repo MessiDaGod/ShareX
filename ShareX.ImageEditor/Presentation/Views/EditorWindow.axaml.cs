@@ -222,9 +222,11 @@ namespace ShareX.ImageEditor.Presentation.Views
             width = Math.Max(width, MinWidth);
             height = Math.Max(height, MinHeight);
 
+            // The working area is in pixels on Windows and in points on macOS, where a point is one unit of the window's size
             PixelRect workingArea = screen.WorkingArea;
-            double outerWidth = (width + frameExtra.Width) * scaling;
-            double outerHeight = (height + frameExtra.Height) * scaling;
+            double unitScaling = OperatingSystem.IsMacOS() ? 1 : scaling;
+            double outerWidth = (width + frameExtra.Width) * unitScaling;
+            double outerHeight = (height + frameExtra.Height) * unitScaling;
 
             if (outerWidth > workingArea.Width || outerHeight > workingArea.Height)
             {

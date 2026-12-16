@@ -97,6 +97,12 @@ namespace ShareX.HelpersLib
             return OperatingSystem.IsWindows() ? pixels : MacOSDesktop.PixelsToPoints(pixels);
         }
 
+        /// <summary>The mouse cursor in the unit a window's position and a screen's bounds are in.</summary>
+        public static Point GetCursorWindowPosition()
+        {
+            return ToWindowPosition(GetCursorPosition());
+        }
+
         /// <summary>The pixels of a part of the screen, without the mouse cursor.</summary>
         public static SkiaSharp.SKBitmap CaptureRectangle(Rectangle rect)
         {

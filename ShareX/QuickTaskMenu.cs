@@ -94,7 +94,7 @@ public sealed class QuickTaskMenu
             AppIcons.Close, null));
 
         System.Drawing.Point cursorPosition = CaptureHelpers.GetCursorPosition();
-        PixelPoint placementPosition = new(cursorPosition.X, cursorPosition.Y);
+        PixelPoint placementPosition = ScreenPixels.ToWindowPosition(new PixelPoint(cursorPosition.X, cursorPosition.Y));
         Window placementWindow = new()
         {
             Width = 1,

@@ -269,14 +269,14 @@ public partial class ActionsToolbarWindow : Window
         }
 
         DrawingPoint cursor = CaptureHelpers.GetCursorPosition();
-        Screen? screen = Screens.ScreenFromPoint(new PixelPoint(cursor.X, cursor.Y)) ?? Screens.Primary;
+        Screen? screen = Screens.ScreenFromPixel(new PixelPoint(cursor.X, cursor.Y)) ?? Screens.Primary;
         if (screen == null)
         {
             return;
         }
 
         PixelRect area = screen.WorkingArea;
-        PixelSize size = PixelSize.FromSize(ClientSize, screen.Scaling);
+        PixelSize size = PixelSize.FromSize(ClientSize, screen.GetUnitScaling());
         Position = new PixelPoint(area.Right - size.Width, area.Bottom - size.Height);
     }
 
@@ -302,7 +302,7 @@ public partial class ActionsToolbarWindow : Window
         }
 
         PixelRect area = screen.WorkingArea;
-        PixelSize size = PixelSize.FromSize(ClientSize, screen.Scaling);
+        PixelSize size = PixelSize.FromSize(ClientSize, screen.GetUnitScaling());
         int maxX = Math.Max(area.X, area.Right - size.Width);
         int maxY = Math.Max(area.Y, area.Bottom - size.Height);
         PixelPoint adjusted = new(

@@ -83,7 +83,7 @@ public partial class ImageViewerWindow : Window
         _viewModel.ImageReplaced += (_, _) => _previewTransform.Matrix = Matrix.Identity;
         System.Drawing.Rectangle activeScreen = CaptureHelpers.GetActiveScreenBounds();
         WindowStartupLocation = WindowStartupLocation.Manual;
-        Position = new PixelPoint(activeScreen.X, activeScreen.Y);
+        Position = ScreenPixels.ToWindowPosition(new PixelPoint(activeScreen.X, activeScreen.Y));
         RequestedThemeVariant = ThemeManager.GetCurrentTheme();
         Title = Localization.Strings.ImageViewerWindow_Title;
         KeyDown += OnKeyDown;

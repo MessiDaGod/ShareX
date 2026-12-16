@@ -79,7 +79,7 @@ public partial class StartScreenWindow : Window
         }
 
         double frameHeight = FrameSize is Size frame ? frame.Height - ClientSize.Height : 0;
-        double available = screen.WorkingArea.Height / screen.Scaling - frameHeight;
+        double available = screen.WorkingArea.Height / screen.GetUnitScaling() - frameHeight;
 
         if (ClientSize.Height > available)
         {

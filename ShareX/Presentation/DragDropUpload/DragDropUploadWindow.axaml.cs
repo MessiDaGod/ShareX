@@ -101,7 +101,7 @@ public partial class DragDropUploadWindow : Window
         }
 
         PixelRect area = screen.WorkingArea;
-        PixelSize size = PixelSize.FromSize(Bounds.Size, screen.Scaling);
+        PixelSize size = PixelSize.FromSize(Bounds.Size, screen.GetUnitScaling());
         int x = GetHorizontalPosition(_dropAlignment, area, size.Width, _dropOffset);
         int y = GetVerticalPosition(_dropAlignment, area, size.Height, _dropOffset);
         Position = new PixelPoint(x, y);

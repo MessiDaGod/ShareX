@@ -73,6 +73,31 @@ namespace ShareX.HelpersLib
         private static readonly Lazy<IntPtr> KeyBounds = new(() => MacOSNative.CreateString("kCGWindowBounds"));
         private static readonly Lazy<IntPtr> KeyAlpha = new(() => MacOSNative.CreateString("kCGWindowAlpha"));
 
+        private static MacOSDisplay[] cachedDisplays;
+        private static long cachedDisplaysTime;
+
+        /// <summary>
+        /// The displays, read again at most once a second. For the conversions that run on every mouse move; a capture
+        /// reads them afresh with GetDisplays.
+        /// </summary>
+        public static MacOSDisplay[] Displays
+        {
+            get
+            {
+                long now = Environment.TickCount64;
+                MacOSDisplay[] displays = cachedDisplays;
+
+                if (displays == null || now - cachedDisplaysTime > 1000)
+                {
+                    displays = GetDisplays();
+                    cachedDisplays = displays;
+                    cachedDisplaysTime = now;
+                }
+
+                return displays;
+            }
+        }
+
         public static MacOSDisplay[] GetDisplays()
         {
             uint mainID = MacOSNative.CGMainDisplayID();
