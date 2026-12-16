@@ -27,6 +27,7 @@ using System;
 using System.IO;
 using System.IO.Pipes;
 using System.Security.AccessControl;
+using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
@@ -56,7 +57,7 @@ namespace ShareX.HelpersLib
         public SingleInstanceManager(string mutexName, string pipeName, bool isSingleInstance, string[] args)
         {
             MutexName = mutexName;
-            PipeName = pipeName;
+            PipeName = OperatingSystem.IsWindows() ? pipeName : GetUnixPipeName(pipeName);
             IsSingleInstance = isSingleInstance;
 
             mutex = new MutexManager(MutexName, 0);
@@ -93,14 +94,7 @@ namespace ShareX.HelpersLib
 
                 try
                 {
-                    PipeSecurity pipeSecurity = new PipeSecurity();
-
-                    using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
-                    {
-                        pipeSecurity.AddAccessRule(new PipeAccessRule(identity.User, PipeAccessRights.ReadWrite, AccessControlType.Allow));
-                    }
-
-                    using (NamedPipeServerStream namedPipeServer = NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, pipeSecurity))
+                    using (NamedPipeServerStream namedPipeServer = CreatePipeServer())
                     {
                         namedPipeServerCreated = true;
 
@@ -139,6 +133,30 @@ namespace ShareX.HelpersLib
                     }
                 }
             }
+        }
+
+        private NamedPipeServerStream CreatePipeServer()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                return new NamedPipeServerStream(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+            }
+
+            PipeSecurity pipeSecurity = new PipeSecurity();
+
+            using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
+            {
+                pipeSecurity.AddAccessRule(new PipeAccessRule(identity.User, PipeAccessRights.ReadWrite, AccessControlType.Allow));
+            }
+
+            return NamedPipeServerStreamAcl.Create(PipeName, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 0, 0, pipeSecurity);
+        }
+
+        // A pipe is a socket file under the temp folder there, and its whole path has to fit in about 100 characters.
+        private static string GetUnixPipeName(string pipeName)
+        {
+            byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(pipeName));
+            return "ShareX-" + Convert.ToHexString(hash, 0, 8);
         }
 
         private void RedirectArgumentsToFirstInstance(string[] args)

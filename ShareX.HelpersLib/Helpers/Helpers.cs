@@ -304,53 +304,53 @@ namespace ShareX.HelpersLib
 
         public static bool IsWindowsXP()
         {
-            return OSVersion.Major == 5 && OSVersion.Minor == 1;
+            return OperatingSystem.IsWindows() && OSVersion.Major == 5 && OSVersion.Minor == 1;
         }
 
         public static bool IsWindowsXPOrGreater()
         {
-            return (OSVersion.Major == 5 && OSVersion.Minor >= 1) || OSVersion.Major > 5;
+            return OperatingSystem.IsWindows() && ((OSVersion.Major == 5 && OSVersion.Minor >= 1) || OSVersion.Major > 5);
         }
 
         public static bool IsWindowsVista()
         {
-            return OSVersion.Major == 6;
+            return OperatingSystem.IsWindows() && OSVersion.Major == 6;
         }
 
         public static bool IsWindowsVistaOrGreater()
         {
-            return OSVersion.Major >= 6;
+            return OperatingSystem.IsWindows() && OSVersion.Major >= 6;
         }
 
         public static bool IsWindows7()
         {
-            return OSVersion.Major == 6 && OSVersion.Minor == 1;
+            return OperatingSystem.IsWindows() && OSVersion.Major == 6 && OSVersion.Minor == 1;
         }
 
         public static bool IsWindows7OrGreater()
         {
-            return (OSVersion.Major == 6 && OSVersion.Minor >= 1) || OSVersion.Major > 6;
+            return OperatingSystem.IsWindows() && ((OSVersion.Major == 6 && OSVersion.Minor >= 1) || OSVersion.Major > 6);
         }
 
         public static bool IsWindows8()
         {
-            return OSVersion.Major == 6 && OSVersion.Minor == 2;
+            return OperatingSystem.IsWindows() && OSVersion.Major == 6 && OSVersion.Minor == 2;
         }
 
         public static bool IsWindows8OrGreater()
         {
-            return (OSVersion.Major == 6 && OSVersion.Minor >= 2) || OSVersion.Major > 6;
+            return OperatingSystem.IsWindows() && ((OSVersion.Major == 6 && OSVersion.Minor >= 2) || OSVersion.Major > 6);
         }
 
         public static bool IsWindows10OrGreater(int build = -1)
         {
-            return OSVersion.Major >= 10 && OSVersion.Build >= build;
+            return OperatingSystem.IsWindows() && OSVersion.Major >= 10 && OSVersion.Build >= build;
         }
 
         public static bool IsWindows11OrGreater(int build = -1)
         {
             build = Math.Max(22000, build);
-            return OSVersion.Major >= 10 && OSVersion.Build >= build;
+            return OperatingSystem.IsWindows() && OSVersion.Major >= 10 && OSVersion.Build >= build;
         }
 
         public static bool IsDefaultInstallDir()
@@ -558,6 +558,8 @@ namespace ShareX.HelpersLib
 
         public static bool IsAdministrator()
         {
+            if (!OperatingSystem.IsWindows()) return Environment.IsPrivilegedProcess;
+
             try
             {
                 using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
@@ -574,6 +576,8 @@ namespace ShareX.HelpersLib
 
         public static bool IsMemberOfAdministratorsGroup()
         {
+            if (!OperatingSystem.IsWindows()) return false;
+
             try
             {
                 using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
@@ -635,7 +639,7 @@ namespace ShareX.HelpersLib
 
             if (string.IsNullOrEmpty(productName))
             {
-                productName = Environment.OSVersion.VersionString;
+                productName = OperatingSystem.IsMacOS() ? "macOS " + Environment.OSVersion.Version : Environment.OSVersion.VersionString;
             }
 
             if (includeBit)
@@ -788,6 +792,8 @@ namespace ShareX.HelpersLib
         {
             //int state = NativeMethods.GetSystemMetrics(SystemMetric.SM_CONVERTIBLESLATEMODE);
             //return state == 0;
+
+            if (!OperatingSystem.IsWindows()) return false;
 
             try
             {
@@ -958,6 +964,8 @@ namespace ShareX.HelpersLib
 
         public static string GetDesktopWallpaperFilePath()
         {
+            if (!OperatingSystem.IsWindows()) return null;
+
             byte[] transcodedImageCache = (byte[])RegistryHelpers.GetValue(@"Control Panel\Desktop", "TranscodedImageCache");
             byte[] transcodedImageCacheDest = new byte[transcodedImageCache.Length - 24];
             Array.Copy(transcodedImageCache, 24, transcodedImageCacheDest, 0, transcodedImageCacheDest.Length);
