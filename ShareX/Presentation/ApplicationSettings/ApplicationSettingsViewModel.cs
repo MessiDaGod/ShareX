@@ -249,6 +249,9 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
 
     public bool TaskbarProgressVisible => !OperatingSystem.IsMacOS();
 
+    // macOS opens the menu bar icon's menu on a click and tells the app nothing of it
+    public bool TrayClickActionsVisible => !OperatingSystem.IsMacOS();
+
     public bool UseWhiteShareXIcon
     {
         get => Settings.UseWhiteShareXIcon;

@@ -217,15 +217,15 @@
                             <Border Classes="section-card" controls:SettingsSearch.IsPanel="True">
                                 <StackPanel Spacing="6">
                                     <TextBlock Classes="section-title" Text="{x:Static res:Strings.ApplicationSettingsWindow_TrayActions}"/>
-                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="8" IsVisible="{Binding TrayClickActionsVisible}">
                                         <TextBlock Text="{x:Static res:Strings.ApplicationSettingsWindow_OnTrayIconDoubleLeftClickLabel}" VerticalAlignment="Center" FontWeight="Normal"/>
                                         <ComboBox Grid.Column="1" Classes="form-control" ItemsSource="{Binding HotkeyTypeOptions}" SelectedItem="{Binding SelectedTrayLeftDoubleClickAction, Mode=TwoWay}"/>
                                     </Grid>
-                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="8" IsVisible="{Binding TrayClickActionsVisible}">
                                         <TextBlock Text="{x:Static res:Strings.ApplicationSettingsWindow_OnTrayIconLeftClickLabel}" VerticalAlignment="Center" FontWeight="Normal"/>
                                         <ComboBox Grid.Column="1" Classes="form-control" ItemsSource="{Binding HotkeyTypeOptions}" SelectedItem="{Binding SelectedTrayLeftClickAction, Mode=TwoWay}"/>
                                     </Grid>
-                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="8">
+                                    <Grid ColumnDefinitions="220,*" ColumnSpacing="8" IsVisible="{Binding TrayClickActionsVisible}">
                                         <TextBlock Text="{x:Static res:Strings.ApplicationSettingsWindow_OnTrayIconMiddleClickLabel}" VerticalAlignment="Center" FontWeight="Normal"/>
                                         <ComboBox Grid.Column="1" Classes="form-control" ItemsSource="{Binding HotkeyTypeOptions}" SelectedItem="{Binding SelectedTrayMiddleClickAction, Mode=TwoWay}"/>
                                     </Grid>
