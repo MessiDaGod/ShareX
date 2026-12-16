@@ -185,10 +185,10 @@ namespace ShareX.HelpersLib
         }
 
         /// <summary>
-        /// Asks macOS to leave a window out of pictures and recordings of the screen. Newer versions of macOS no longer
-        /// honor it for every way of capturing, so nothing may depend on it.
+        /// Asks macOS to leave a window out of pictures and recordings of the screen, or to put it back in them. Newer
+        /// versions of macOS no longer honor it for every way of capturing, so nothing may depend on it.
         /// </summary>
-        public static void HideFromCapture(Window window)
+        public static void HideFromCapture(Window window, bool hide = true)
         {
             try
             {
@@ -196,8 +196,8 @@ namespace ShareX.HelpersLib
 
                 if (nativeWindow != IntPtr.Zero)
                 {
-                    // NSWindowSharingNone
-                    SendUnsigned(nativeWindow, GetSelector("setSharingType:"), 0);
+                    // NSWindowSharingNone, or NSWindowSharingReadOnly, which is what a window starts with
+                    SendUnsigned(nativeWindow, GetSelector("setSharingType:"), hide ? 0u : 1u);
                 }
             }
             catch (Exception e)

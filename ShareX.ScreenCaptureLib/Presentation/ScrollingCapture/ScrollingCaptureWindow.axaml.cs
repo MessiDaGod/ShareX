@@ -73,7 +73,13 @@ public partial class ScrollingCaptureWindow : Window
         InitializeComponent();
         RequestedThemeVariant = ThemeManager.GetCurrentTheme();
         ScrollMethodInput.ItemsSource = Helpers.GetLocalizedEnumDescriptions<ScrollMethod>();
-        WindowState = Avalonia.Controls.WindowState.Minimized;
+
+        // macOS opens a window that was told to be minimized before it was shown at its full size. There the window is
+        // hidden instead, as the selection starts
+        if (!OperatingSystem.IsMacOS())
+        {
+            WindowState = Avalonia.Controls.WindowState.Minimized;
+        }
 
         Opened += OnOpened;
         Activated += OnActivated;
@@ -131,7 +137,18 @@ public partial class ScrollingCaptureWindow : Window
     {
         _captureOperation = true;
         OptionsOverlay.IsVisible = false;
-        WindowState = Avalonia.Controls.WindowState.Minimized;
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // Shrinking into the Dock takes longer than the wait below, and the window would be in the selection and
+            // over what is to be captured. The first call comes from inside the window's opening, which is let finish
+            await Task.Yield();
+            Hide();
+        }
+        else
+        {
+            WindowState = Avalonia.Controls.WindowState.Minimized;
+        }
 
         try
         {

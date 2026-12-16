@@ -276,11 +276,9 @@ public sealed class MacOSScreenRecordBar : Window
             Position = ScreenPixels.ToWindowPosition(new PixelPoint(bar.X, bar.Y));
             DebugHelper.WriteLine($"Screen recording bar at {bar.X}, {bar.Y}, {bar.Width} by {bar.Height} pixels, for the area {_area}.");
 
-            if (bar.IntersectsWith(_area))
-            {
-                // There was no room for it outside the recording
-                MacOSWindows.HideFromCapture(this);
-            }
+            // Kept out of the recording only where there was no room for it outside the area. Said again at each placing:
+            // the first comes before the bar has its size, when the size macOS opened it with can reach into the area
+            MacOSWindows.HideFromCapture(this, bar.IntersectsWith(_area));
         }
         catch (Exception ex)
         {
