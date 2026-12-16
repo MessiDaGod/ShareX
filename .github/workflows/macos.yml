@@ -66,7 +66,7 @@ jobs:
           bash .github/scripts/macos-signing-identity.sh
           cp -R "$RUNNER_TEMP/app/ShareX.app" "$RUNNER_TEMP/signed.app"
           for pass in first second; do
-            touch "$RUNNER_TEMP/signed.app/Contents/MacOS/$pass.txt"
+            touch "$RUNNER_TEMP/signed.app/Contents/Resources/$pass.txt"
             codesign --force --deep --sign "ShareX Local" "$RUNNER_TEMP/signed.app"
             codesign --verify --deep --strict "$RUNNER_TEMP/signed.app" && echo "$pass signature verifies"
             echo "$pass: $(codesign -d -r- "$RUNNER_TEMP/signed.app" 2>&1 | grep designated)"

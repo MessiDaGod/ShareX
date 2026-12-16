@@ -51,6 +51,10 @@ namespace ShareX
         private static volatile bool stopRequested;
         private static volatile bool abortRequested;
 
+        // Set once FFmpeg has ended the recording itself. What follows is the second pass, which runs FFmpeg again and
+        // is not to be stopped: a stop there cuts the file short
+        private static volatile bool recorded;
+
         public static async void StartStopRecording(ScreenRecordOutput outputType, ScreenRecordStartMethod startMethod, TaskSettings taskSettings)
         {
             if (IsRecording)
@@ -73,7 +77,7 @@ namespace ShareX
 
         public static void StopRecording()
         {
-            if (IsRecording)
+            if (IsRecording && !recorded)
             {
                 stopRequested = true;
                 stopSignal.Set();
@@ -83,7 +87,7 @@ namespace ShareX
 
         public static void AbortRecording()
         {
-            if (IsRecording)
+            if (IsRecording && !recorded)
             {
                 abortRequested = true;
                 StopRecording();
@@ -110,6 +114,10 @@ namespace ShareX
             {
                 return;
             }
+
+            // A recording made without Screen Recording shows the desktop and none of the windows on it. The user is told
+            // once, as for a picture; a recording that starts from a region has asked already, with its first picture
+            MacOSScreenCapture.RequestAccess();
 
             if (taskSettings.GeneralSettings.ToastWindowAutoHide)
             {
@@ -164,6 +172,7 @@ namespace ShareX
             IsRecording = true;
             stopRequested = false;
             abortRequested = false;
+            recorded = false;
             stopSignal.Reset();
             ApplicationState.Settings.ScreenRecordRegion = area;
 
@@ -275,6 +284,12 @@ namespace ShareX
             ScreenRecorder recorder = new ScreenRecorder(ScreenRecordOutput.FFmpeg, options, null, area);
             recorder.RecordingStarted += () =>
             {
+                // The recorder says this for the second pass as well, which starts FFmpeg again
+                if (recorded)
+                {
+                    return;
+                }
+
                 bar.ShowRecording();
                 frame.SetColor(Avalonia.Media.Colors.Red);
 
@@ -292,6 +307,8 @@ namespace ShareX
                 // Returns when FFmpeg has ended
                 recorder.StartRecording();
             }
+
+            recorded = true;
 
             if (abortRequested || !File.Exists(path))
             {
