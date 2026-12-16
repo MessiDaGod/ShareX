@@ -94,40 +94,86 @@ window_names() {
     osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 400
 }
 
-# ui_element <click|find> <window name> <name>
-# Looks through everything in a ShareX window for the element whose accessibility name or description is the one given,
-# and clicks it or only says it is there. Prints "pressed" or "found", or what the window holds when there is none.
+# ui_element <click|find|locate> <window name> <name, or a role and a number such as "AXButton 2">
+# Looks through everything in a ShareX window for the element whose accessibility name, title, description, help or value
+# is the one given, or for the given element of a role, counted in the window's order. Clicks it, says it is there or
+# gives its middle in points. Prints "pressed", "found" or "<x> <y>". When there is none it says so, and every element's
+# role, names and place go to ui-elements.txt.
 ui_element() {
-    osascript - "$1" "$2" "$3" <<'APPLESCRIPT' 2>&1 | head -c 600
+    osascript - "$1" "$2" "$3" "$out/ui-elements.txt" <<'APPLESCRIPT' 2>&1 | head -c 600
 on run argv
     set verb to item 1 of argv
     set windowName to item 2 of argv
     set wanted to item 3 of argv
+    set dumpPath to item 4 of argv
+    set wantedRole to ""
+    set wantedIndex to 0
+    if wanted starts with "AX" and wanted contains " " then
+        set AppleScript's text item delimiters to " "
+        set wantedRole to text item 1 of wanted
+        set wantedIndex to (text item 2 of wanted) as integer
+        set AppleScript's text item delimiters to ""
+    end if
+    set roleCount to 0
     set seen to {}
     with timeout of 60 seconds
         tell application "System Events" to tell (first process whose name is "ShareX")
             repeat with e in (entire contents of window windowName)
-                set n to ""
-                set d to ""
+                set r to ""
+                set labels to {}
                 try
-                    set n to name of e as text
+                    set r to role of e as text
                 end try
-                try
-                    set d to description of e as text
-                end try
-                if n is wanted or d is wanted then
+                repeat with k in {"AXTitle", "AXDescription", "AXHelp", "AXValue", "AXIdentifier"}
+                    try
+                        set end of labels to (value of attribute (contents of k) of e) as text
+                    on error
+                        set end of labels to ""
+                    end try
+                end repeat
+                set hit to false
+                if wantedRole is not "" then
+                    if r is wantedRole then
+                        set roleCount to roleCount + 1
+                        if roleCount is wantedIndex then set hit to true
+                    end if
+                else if labels contains wanted then
+                    set hit to true
+                end if
+                if hit then
                     if verb is "click" then
                         click e
                         return "pressed"
+                    else if verb is "locate" then
+                        set p to position of e
+                        set s to size of e
+                        return ((((item 1 of p) + (item 1 of s) / 2) as integer) as text) & " " & ((((item 2 of p) + (item 2 of s) / 2) as integer) as text)
                     end if
                     return "found"
                 end if
-                if n is not "missing value" or d is not "missing value" then set end of seen to n & "/" & d
+                set place to ""
+                try
+                    set place to ((item 1 of (position of e)) as text) & "," & ((item 2 of (position of e)) as text) & " " & ((item 1 of (size of e)) as text) & "x" & ((item 2 of (size of e)) as text)
+                end try
+                set AppleScript's text item delimiters to "|"
+                set end of seen to r & "|" & (labels as text) & "|" & place
+                set AppleScript's text item delimiters to ""
             end repeat
         end tell
     end timeout
-    set AppleScript's text item delimiters to ", "
-    return "no " & wanted & " among: " & (seen as text)
+    set AppleScript's text item delimiters to linefeed
+    set dump to "== " & windowName & ": " & wanted & linefeed & (seen as text) & linefeed
+    set AppleScript's text item delimiters to ""
+    try
+        set f to open for access (POSIX file dumpPath) with write permission
+        write dump to f starting at eof
+        close access f
+    on error
+        try
+            close access (POSIX file dumpPath)
+        end try
+    end try
+    return "no " & wanted & " among " & (count of seen) & " elements; see ui-elements.txt"
 end run
 APPLESCRIPT
 }
@@ -229,7 +275,7 @@ check_pause() {
 # Records for about six seconds, presses Restart on the recording bar through its accessibility name, records about five
 # more and stops: the video should hold only the five. Fails nothing yet.
 check_restart() {
-    local dir="$1" label="$2" video=""
+    local dir="$1" label="$2" video="" pressed
 
     if ! command -v ffmpeg > /dev/null; then
         echo "$label: no FFmpeg here, so Restart was not tried"
@@ -242,7 +288,13 @@ check_restart() {
     sleep 8
     swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/restart-drag.txt" 2>&1
     sleep 6
-    echo "$label: restart: the Restart button: $(ui_element click "ShareX - Screen recording" Restart)"
+    # By its name, else as the bar's second button: Pause, Restart, Stop, Abort
+    pressed=$(click_element "ShareX - Screen recording" Restart)
+    case "$pressed" in
+        clicked*) ;;
+        *) pressed="$(click_element "ShareX - Screen recording" "AXButton 2") as the second button; by its name: $pressed" ;;
+    esac
+    echo "$label: restart: the Restart button: $pressed"
     sleep 7
     screencapture -x "$dir/restart-after.png"
     hand_over "$dir" -StopScreenRecording
@@ -428,19 +480,65 @@ check_trimmer() {
 
     osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "ShareX") to true' 2>> "$dir/keys.txt"
     sleep 1
-    pressed=$(ui_element click "ShareX - Video trimmer" Play)
-    if [ "$pressed" = pressed ]; then
-        sleep 3
-        screencapture -x "$dir/tool-VideoTrimmer-playing.png"
-        if [ "$(ui_element find "ShareX - Video trimmer" Pause)" = found ]; then
-            echo "$label: trimmer: Play was pressed and the button now reads Pause: the video plays"
-        else
-            echo "$label: trimmer: Play was pressed but no Pause button came: see tool-VideoTrimmer-playing.png"
-        fi
+    # By its name, else as the window's third button: Browse, Previous frame, Play
+    pressed=$(click_element "ShareX - Video trimmer" Play)
+    case "$pressed" in
+        clicked*) ;;
+        *) pressed="$(click_element "ShareX - Video trimmer" "AXButton 3") as the third button; by its name: $pressed" ;;
+    esac
+    echo "$label: trimmer: the Play button: $pressed"
+    sleep 3
+    screencapture -x "$dir/tool-VideoTrimmer-playing.png"
+    if grep -qs "The video player started playing" "$personal"/Logs/*.txt; then
+        echo "$label: trimmer: the log says the video started playing"
     else
-        echo "$label: trimmer: the Play button: $pressed"
+        echo "$label: trimmer: the log does not say the video started playing: see tool-VideoTrimmer-playing.png"
     fi
-    grep -hs -E "video player could not|VideoTrimmer|AVFoundation" "$personal"/Logs/*.txt | tail -4 | cut -c1-300 | sed "s/^/$label: trimmer: log: /"
+    grep -hs -E "video player could not|video player st|VideoTrimmer|AVFoundation" "$personal"/Logs/*.txt | tail -4 | cut -c1-300 | sed "s/^/$label: trimmer: log: /"
+}
+
+# click_element <window name> <name>: clicks the middle of an element with the mouse, for what takes a real click, such
+# as a page in the settings list
+click_element() {
+    local place
+    place=$(ui_element locate "$1" "$2")
+    case "$place" in
+        [0-9]*" "[0-9]*)
+            # shellcheck disable=SC2086
+            swift "$here/macos-drag.swift" $place 0.1 > /dev/null 2>&1
+            echo "clicked at $place"
+            ;;
+        *)
+            echo "$place"
+            ;;
+    esac
+}
+
+# check_startup <folder>: runs while the settings are open. Ticks "Open ShareX when you sign in to this Mac" on the
+# Integration page, looks for the launch agent that writes, and unticks it. Fails nothing yet
+check_startup() {
+    local dir="$1" agent="$HOME/Library/LaunchAgents/com.getsharex.ShareX.plist" settings="ShareX - Application settings"
+    local option="Open ShareX when you sign in to this Mac"
+
+    echo "startup: the Integration page: $(click_element "$settings" Integration)"
+    sleep 2
+    echo "startup: the sign-in option: $(click_element "$settings" "$option")"
+    sleep 3
+    screencapture -x "$dir/menu-settings-startup.png"
+    if [ -f "$agent" ]; then
+        echo "startup: ticked: the launch agent was written: $(plutil -p "$agent" 2>&1 | tr -s ' \n' ' ' | cut -c1-400)"
+        echo "startup: launchd knows it: $(launchctl print "gui/$(id -u)/com.getsharex.ShareX" 2>&1 | grep -E "state|path|program" | head -3 | tr -s ' \n' ' ' | cut -c1-300)"
+    else
+        echo "startup: ticked: no launch agent at $agent"
+    fi
+    echo "startup: the sign-in option again: $(click_element "$settings" "$option")"
+    sleep 3
+    if [ -f "$agent" ]; then
+        echo "startup: unticked: the launch agent is still there"
+        rm -f "$agent"
+    else
+        echo "startup: unticked: the launch agent was taken away"
+    fi
 }
 
 # check_menu <folder>: runs while the app started with -silent is up, and ends it
@@ -469,6 +567,7 @@ check_menu() {
     sleep 6
     echo "menu: after the third item: windows: $(window_names)"
     screencapture -x "$dir/menu-settings.png"
+    check_startup "$dir"
 
     osascript -e "tell application \"System Events\" to click (last menu item of $menu)" >> "$dir/keys.txt" 2>&1
     case "$pid" in
