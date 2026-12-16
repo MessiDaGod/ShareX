@@ -774,7 +774,9 @@ internal static class DisplayDiagnosticsCollector
         Line(report, "Detect windows", YesNo(capture.RegionCaptureOptions.DetectWindows));
         Line(report, "Detect controls", YesNo(capture.RegionCaptureOptions.DetectControls));
         Line(report, "Show magnifier", YesNo(capture.RegionCaptureOptions.ShowMagnifier));
-        Line(report, "Screen recorder", capture.ScreenRecordUseNative ? "Native" : $"FFmpeg ({capture.FFmpegOptions.VideoSource})");
+        // macOS records with FFmpeg whatever the setting says
+        Line(report, "Screen recorder", OperatingSystem.IsMacOS() ? "FFmpeg (avfoundation)" :
+            capture.ScreenRecordUseNative ? "Native" : $"FFmpeg ({capture.FFmpegOptions.VideoSource})");
         Line(report, "Toast monitor", taskSettings.GeneralSettings.ToastWindowMonitor +
             (string.IsNullOrEmpty(taskSettings.GeneralSettings.ToastWindowMonitorDeviceName)
                 ? ""

@@ -242,6 +242,7 @@ namespace ShareX
             MacOSScreenRecordBar bar = new MacOSScreenRecordBar(area);
             bar.PauseRequested += PauseResumeRecording;
             bar.RestartRequested += RestartRecording;
+            bar.AskConfirmationOnAbort = settings.ScreenRecordAskConfirmationOnAbort;
             bar.StopRequested += StopRecording;
             bar.AbortRequested += AbortRecording;
             bar.Show();

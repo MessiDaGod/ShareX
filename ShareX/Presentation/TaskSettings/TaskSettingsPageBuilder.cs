@@ -622,8 +622,11 @@ internal sealed class TaskSettingsPageBuilder
         Control twoPass = Check(Strings.TaskSettingsWindow_RecordLosslesslyFirstThenApplyEncodingOptions, () => capture.ScreenRecordTwoPassEncoding, value => capture.ScreenRecordTwoPassEncoding = value);
         Control legacyOptions = Button(Strings.TaskSettingsWindow_ScreenRecordingOptionsWithEllipsis, ShowScreenRecordingOptions);
         foreach (Control control in new[] { systemAudio, systemAudioDevice, microphone, microphoneDevice, hardware, bitrate, hdrToneMapping }) BindEnabled(control, native);
+        // macOS records with FFmpeg alone: its options are always open there
+        bool macOS = OperatingSystem.IsMacOS();
         foreach (Control control in new[] { twoPass, legacyOptions })
         {
+            if (macOS) break;
             BindEnabled(control, native, invert: true);
             BindDisabledTip(control, native, Strings.TaskSettingsWindow_FFmpegRecorderOnly);
         }
@@ -635,26 +638,42 @@ internal sealed class TaskSettingsPageBuilder
         NumericUpDown startDelay = Number(() => (decimal)capture.ScreenRecordStartDelay, value => capture.ScreenRecordStartDelay = (float)value, 0, 3600, 0.1m);
         BindEnabled(startDelay, startDelayEnabled);
 
-        return Page("capture-screen-recorder", Strings.TaskSettingsWindow_ScreenRecorder, AppIcons.Video,
-            EnabledCard(_captureOverride, Strings.TaskSettingsWindow_NativeRecorder,
-                Check(Strings.TaskSettingsWindow_NativeRecorderEnabled, native),
-                systemAudio, systemAudioDevice, microphone, microphoneDevice, hardware, bitrate, hdrToneMapping),
-            cameraPanel,
-            EnabledCard(_captureOverride, Strings.TaskSettingsWindow_Recording,
-                Check(Strings.ScreenRecorderBar_ShowBeforeRecording, () => capture.ScreenRecordShowBar, value => capture.ScreenRecordShowBar = value),
+        Control showBar = Check(Strings.ScreenRecorderBar_ShowBeforeRecording, () => capture.ScreenRecordShowBar, value => capture.ScreenRecordShowBar = value);
+        Control showTimer = Check(Strings.TaskSettingsWindow_ShowRecordingTimer, () => capture.ScreenRecordShowTimer, value => capture.ScreenRecordShowTimer = value);
+        Control showLabels = Check(Strings.TaskSettingsWindow_ShowRecordingButtonLabels, () => capture.ScreenRecordShowButtonLabels, value => capture.ScreenRecordShowButtonLabels = value);
+
+        // The bar macOS shows while recording always has its timer and its labels, and nothing comes before it
+        foreach (Control control in new[] { showBar, showTimer, showLabels })
+        {
+            control.IsVisible = !macOS;
+        }
+
+        Control recordingCard = EnabledCard(_captureOverride, Strings.TaskSettingsWindow_Recording,
+                showBar,
                 Row(Strings.TaskSettingsWindow_ScreenRecordingFPS, Number(() => capture.ScreenRecordFPS, value => capture.ScreenRecordFPS = (int)value, 1, 120)),
                 Row(Strings.TaskSettingsWindow_GIFFPS, Number(() => capture.GIFFPS, value => capture.GIFFPS = (int)value, 1, HelpersOptions.DevMode ? 60 : 30)),
                 Check(Strings.TaskSettingsWindow_ShowCursorInRecording, () => capture.ScreenRecordShowCursor, value => capture.ScreenRecordShowCursor = value),
                 Check(Strings.TaskSettingsWindow_HighlightMouseWhileRecording, () => capture.ScreenRecordMouseHighlighter, value => capture.ScreenRecordMouseHighlighter = value),
                 Button(Strings.TaskSettingsWindow_MouseHighlighterOptions, () => _window.NavigateToPage("tools-mouse-highlighter")),
-                Check(Strings.TaskSettingsWindow_ShowRecordingTimer, () => capture.ScreenRecordShowTimer, value => capture.ScreenRecordShowTimer = value),
-                Check(Strings.TaskSettingsWindow_ShowRecordingButtonLabels, () => capture.ScreenRecordShowButtonLabels, value => capture.ScreenRecordShowButtonLabels = value),
+                showTimer,
+                showLabels,
                 Check(Strings.TaskSettingsWindow_UseStartDelay, startDelayEnabled), Row(Strings.TaskSettingsWindow_StartDelaySeconds, startDelay),
-                Check(Strings.TaskSettingsWindow_UseFixedDuration, fixedDuration), Row(Strings.TaskSettingsWindow_DurationSeconds, duration)),
-            EnabledCard(_captureOverride, Strings.TaskSettingsWindow_EncodingAndCapture,
+                Check(Strings.TaskSettingsWindow_UseFixedDuration, fixedDuration), Row(Strings.TaskSettingsWindow_DurationSeconds, duration));
+        Control encodingCard = EnabledCard(_captureOverride, Strings.TaskSettingsWindow_EncodingAndCapture,
                 twoPass,
                 Check(Strings.TaskSettingsWindow_AskForConfirmationWhenAborting, () => capture.ScreenRecordAskConfirmationOnAbort, value => capture.ScreenRecordAskConfirmationOnAbort = value),
-                legacyOptions));
+                legacyOptions);
+
+        // The built-in recorder and the camera are Windows' own. They are left off the page on macOS, not hidden,
+        // because the settings search shows a card again when it matches
+        Control[] cards = macOS
+            ? [recordingCard, encodingCard]
+            : [EnabledCard(_captureOverride, Strings.TaskSettingsWindow_NativeRecorder,
+                    Check(Strings.TaskSettingsWindow_NativeRecorderEnabled, native),
+                    systemAudio, systemAudioDevice, microphone, microphoneDevice, hardware, bitrate, hdrToneMapping),
+                cameraPanel, recordingCard, encodingCard];
+
+        return Page("capture-screen-recorder", Strings.TaskSettingsWindow_ScreenRecorder, AppIcons.Video, cards);
     }
 
     private async Task ShowScreenRecordingOptions()

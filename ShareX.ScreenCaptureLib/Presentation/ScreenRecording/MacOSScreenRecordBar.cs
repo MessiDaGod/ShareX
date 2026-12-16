@@ -68,6 +68,7 @@ public sealed class MacOSScreenRecordBar : Window
     private readonly Button _stopButton;
     private readonly Button _abortButton;
     private TimeSpan _countdown;
+    private DateTime _abortAskedUntil;
     private bool _closed;
     private bool _movedByUser;
     private bool _started;
@@ -116,7 +117,7 @@ public sealed class MacOSScreenRecordBar : Window
         _stopButton.Click += (_, _) => StopRequested?.Invoke();
 
         _abortButton = new Button { Content = Strings.ScreenRecordWindow_Abort, VerticalAlignment = VerticalAlignment.Center };
-        _abortButton.Click += (_, _) => AbortRequested?.Invoke();
+        _abortButton.Click += (_, _) => RequestAbort();
 
         StackPanel panel = new()
         {
@@ -158,6 +159,9 @@ public sealed class MacOSScreenRecordBar : Window
         Opened += (_, _) => Place();
         SizeChanged += (_, _) => Place();
     }
+
+    /// <summary>Abort then asks first: the timer's place says what a second press would do, for a few seconds.</summary>
+    public bool AskConfirmationOnAbort { get; set; }
 
     /// <summary>Counts down to the start of the recording.</summary>
     public void ShowCountdown(int milliseconds)
@@ -286,8 +290,30 @@ public sealed class MacOSScreenRecordBar : Window
         }
     }
 
+    private void RequestAbort()
+    {
+        if (AskConfirmationOnAbort && DateTime.UtcNow > _abortAskedUntil)
+        {
+            _abortAskedUntil = DateTime.UtcNow.AddSeconds(4);
+            _text.Text = Strings.ScreenRecordWindow_Abort_this_recording;
+            DispatcherTimer.RunOnce(() =>
+            {
+                if (!_closed && _abortButton.IsEnabled) UpdateText();
+            }, TimeSpan.FromSeconds(4.1));
+            return;
+        }
+
+        _abortAskedUntil = DateTime.MinValue;
+        AbortRequested?.Invoke();
+    }
+
     private void UpdateText()
     {
+        if (DateTime.UtcNow < _abortAskedUntil)
+        {
+            return;
+        }
+
         TimeSpan value = _clock.Elapsed;
 
         if (_countdown > TimeSpan.Zero)
