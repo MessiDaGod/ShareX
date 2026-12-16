@@ -154,6 +154,7 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
         }
     }
 
+    // The Explorer menus, Send To and the browser extensions' hosts are all entries in the Windows registry
     public bool WindowsIntegrationVisible
     {
         get
@@ -161,7 +162,7 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
 #if MicrosoftStore
             return false;
 #else
-            return true;
+            return OperatingSystem.IsWindows();
 #endif
         }
     }
