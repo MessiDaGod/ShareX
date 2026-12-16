@@ -35,6 +35,18 @@ if [ ! -x "$app" ]; then
     app="ShareX/bin/Debug/osx-x64/ShareX"
 fi
 
+# Two helpers built once. The first finds an element of a window through the accessibility API; without it System Events
+# is asked, which takes up to two minutes a look. The second is the mouse, which the script otherwise starts as source
+ax="$out/macos-ax"
+if ! swiftc -O "$here/macos-ax.swift" -o "$ax" > "$out/macos-ax-build.txt" 2>&1; then
+    echo "The accessibility helper did not build: $(grep -m 5 "error" "$out/macos-ax-build.txt" | tr '\n' ' ' | cut -c1-600)"
+    ax=""
+fi
+drag="$out/macos-drag"
+if ! swiftc -O "$here/macos-drag.swift" -o "$drag" > "$out/macos-drag-build.txt" 2>&1; then
+    drag=""
+fi
+
 count_shots() {
     find "$shots" -name '*.png' 2>/dev/null | wc -l | tr -d ' '
 }
@@ -89,17 +101,37 @@ hand_over() {
     wait "$pid" 2>/dev/null
 }
 
+# The name, the place and the size in points of each of the app's windows
+window_places() {
+    osascript -e 'tell application "System Events" to get {name, position, size} of every window of (first process whose name is "ShareX")' 2>&1 | head -c 500
+}
+
 # The names of the app's windows, as the system lists them
 window_names() {
     osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 400
 }
 
-# ui_element <click|find|locate> <window name> <name, or a role and a number such as "AXButton 2">
+# ui_element <click|find|locate> <window name, or "*"> <name, or a role and a number such as "AXButton 2">
 # Looks through everything in a ShareX window for the element whose accessibility name, title, description, help or value
 # is the one given, or for the given element of a role, counted in the window's order. Clicks it, says it is there or
 # gives its middle in points. Prints "pressed", "found" or "<x> <y>". When there is none it says so, and every element's
-# role, names and place go to ui-elements.txt.
+# role, names and place go to ui-elements.txt. "*" for the window looks through all of the app's windows, which is how a
+# menu that has opened is reached: it is a window without a name.
 ui_element() {
+    local answer code
+
+    if [ -n "$ax" ]; then
+        answer=$("$ax" "$(pgrep -o -x ShareX)" "$1" "$2" "$3" "$out/ui-elements.txt" 2>&1)
+        code=$?
+        # 3: the helper may not use accessibility here. Anything else is its answer
+        if [ "$code" != 3 ]; then
+            echo "$answer" | head -c 600
+            return
+        fi
+        echo "The accessibility helper cannot be used here: $answer" >> "$out/ui-elements.txt"
+        ax=""
+    fi
+
     osascript - "$1" "$2" "$3" "$out/ui-elements.txt" <<'APPLESCRIPT' 2>&1 | head -c 600
 on run argv
     set verb to item 1 of argv
@@ -119,7 +151,11 @@ on run argv
     set firstError to ""
     with timeout of 60 seconds
         tell application "System Events" to tell (first process whose name is "ShareX")
-            set everything to entire contents of window windowName
+            if windowName is "*" then
+                set everything to entire contents
+            else
+                set everything to entire contents of window windowName
+            end if
             repeat with i from 1 to count of everything
                 set e to item i of everything
                 set r to ""
@@ -436,7 +472,7 @@ check_highlighter() {
 # The pictures are for a person to look at; what is reported is each tool's windows and what the log gained. The
 # windows are left open, each over the last. Fails nothing.
 check_tools() {
-    local dir="$1" label="$2" picture job lines log
+    local dir="$1" label="$2" picture gif job lines log
 
     log=$(ls "$personal"/Logs/*.txt 2>/dev/null | head -1)
     lines=$(wc -l < "$log" | tr -d ' ')
@@ -462,6 +498,32 @@ check_tools() {
     done
 
     check_trimmer "$dir" "$label"
+
+    # The rest of the tools, each with the picture or the GIF where it takes a file. The window named first is the one
+    # in front. The two that fill the screen come last
+    gif=$(find "$shots" -name '*.gif' | head -1)
+    for job in PhotoEditor PixelEditor ImageBeautifier ImageEffects Metadata; do
+        hand_over "$dir" "-$job" "$picture"
+        sleep 8
+        screencapture -x "$dir/tool-$job.png"
+        echo "$label: $job: windows: $(window_names)"
+    done
+    if [ -n "$gif" ]; then
+        hand_over "$dir" -AnimatedGifTrimmer "$gif"
+        sleep 10
+        screencapture -x "$dir/tool-AnimatedGifTrimmer.png"
+        echo "$label: AnimatedGifTrimmer with $(basename "$gif"): windows: $(window_names)"
+    fi
+    for job in BackgroundRemover ImageComparer IconConverter ImageSplitter ImageResizer ImageConverter ImageWatermark ImageThumbnailer VideoThumbnailer AutoCapture NetworkMonitor ToggleActionsToolbar MonitorTest; do
+        hand_over "$dir" "-$job"
+        sleep 8
+        screencapture -x "$dir/tool-$job.png"
+        echo "$label: $job: windows: $(window_names)"
+    done
+    hand_over "$dir" -ImageViewer "$picture"
+    sleep 8
+    screencapture -x "$dir/tool-ImageViewer.png"
+    echo "$label: ImageViewer: windows: $(window_names)"
 
     echo "$label: tools: the log gained $(tail -n +"$((lines + 1))" "$log" | grep -c "Exception") exceptions:"
     tail -n +"$((lines + 1))" "$log" | grep -A 4 "Exception" | cut -c1-300 | head -60
@@ -512,7 +574,11 @@ click_element() {
     case "$place" in
         [0-9]*" "[0-9]*)
             # shellcheck disable=SC2086
-            swift "$here/macos-drag.swift" $place 0.1 > /dev/null 2>&1
+            if [ -n "$drag" ]; then
+                "$drag" $place 0.1 > /dev/null 2>&1
+            else
+                swift "$here/macos-drag.swift" $place 0.1 > /dev/null 2>&1
+            fi
             echo "clicked at $place"
             ;;
         *)
@@ -565,6 +631,69 @@ check_startup() {
     done
 }
 
+# raise_window <window name>: brings one of the app's windows over its others, so a click with the mouse reaches it
+raise_window() {
+    osascript -e 'tell application "System Events" to tell (first process whose name is "ShareX")' -e 'set frontmost to true' -e "perform action \"AXRaise\" of window \"$1\"" -e 'end tell' > /dev/null 2>&1
+    sleep 1
+}
+
+# check_windows <folder>: runs while the main window is up. Opens Display diagnostics, Hotkey settings and Task settings
+# from the main window's list and keeps a picture of each, the Task settings page by page, to look for what does not
+# belong on a Mac. Display diagnostics is asked to copy its report, which is printed. Fails nothing
+check_windows() {
+    local dir="$1" main page log lines task="ShareX - Task settings" diagnostics="ShareX - Display diagnostics"
+
+    log=$(ls "$personal"/Logs/*.txt 2>/dev/null | head -1)
+    lines=$(wc -l < "$log" | tr -d ' ')
+    main=$(osascript -e 'tell application "System Events" to get name of first window of (first process whose name is "ShareX")' 2>&1 | head -c 100)
+    echo "windows: the main window is named: $main"
+
+    raise_window "$main"
+    echo "windows: Debug: $(click_element "$main" Debug)"
+    sleep 3
+    screencapture -x "$dir/windows-debug-menu.png"
+    echo "windows: Display diagnostics in its menu: $(click_element "*" "Display diagnostics...")"
+    sleep 8
+    echo "windows: after Display diagnostics: windows: $(window_names)"
+    screencapture -x "$dir/windows-diagnostics.png"
+    printf 'not copied' | pbcopy
+    echo "windows: Copy to clipboard: $(ui_element click "$diagnostics" "Copy to clipboard")"
+    sleep 3
+    echo "windows: the report, $(pbpaste | wc -l | tr -d ' ') lines:"
+    pbpaste | cut -c1-200 | head -120 | sed 's/^/windows: report: /'
+
+    raise_window "$main"
+    echo "windows: Hotkey settings: $(click_element "$main" "Hotkey settings...")"
+    sleep 6
+    echo "windows: after Hotkey settings: windows: $(window_names)"
+    screencapture -x "$dir/windows-hotkeys.png"
+
+    raise_window "$main"
+    echo "windows: Task settings: $(click_element "$main" "Task settings...")"
+    sleep 6
+    echo "windows: after Task settings: windows: $(window_names)"
+    for page in Notifications Image Effects Thumbnail Capture "Region capture" "Screen recorder" OCR "File naming" "Clipboard upload" "Uploader filters" Tools "Image editor" "Mouse highlighter" Actions "Watch folders" Advanced; do
+        echo "windows: Task settings, the $page page: $(click_element "$task" "$page")"
+        sleep 2
+        screencapture -x "$dir/task-settings-$(echo "$page" | tr -d ' ').png"
+    done
+
+    echo "windows: the log gained $(tail -n +"$((lines + 1))" "$log" | grep -c "Exception") exceptions:"
+    tail -n +"$((lines + 1))" "$log" | grep -A 4 "Exception" | cut -c1-300 | head -40
+}
+
+# check_secret <label>: says how the value the uploader settings keep encrypted stands in the file, and who may read the
+# key it is encrypted with. A value the app could not decrypt is null to it, and is written back as nothing
+check_secret() {
+    local keys="$HOME/Library/Application Support/ShareX.Keys" value
+    value=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1], encoding="utf-8-sig")).get("Paste_eeUserKey"))' "$personal/UploadersConfig.json" 2>&1 | tail -1 | cut -c1-200)
+    case "$value" in
+        '$MacOSEncrypted$'*) echo "$1: the secret is in the settings file encrypted, ${#value} characters" ;;
+        *) echo "$1: the secret is in the settings file as: $value" ;;
+    esac
+    echo "$1: the key file: $(stat -f '%Sp, %z bytes' "$keys/settings.key" 2>&1 | cut -c1-120); its folder: $(stat -f '%Sp' "$keys" 2>&1 | cut -c1-120)"
+}
+
 # check_menu <folder>: runs while the app started with -silent is up, and ends it
 check_menu() {
     local dir="$1" pid menu
@@ -609,6 +738,7 @@ check_menu() {
     else
         echo "menu: Quit ended the app. Its log ends: $(tail -n 2 "$personal"/Logs/*.txt | tr '\n' ' ' | cut -c1-200)"
         echo "menu: the settings file was written: $(ls -l "$personal/ApplicationConfig.json" 2>&1 | cut -c1-160)"
+        check_secret menu
     fi
 }
 
@@ -663,6 +793,29 @@ check_dock() {
     sleep 4
     echo "dock: after -OpenMainWindow: in front: $(osascript -e 'tell application "System Events" to get name of first process whose frontmost is true' 2>&1 | head -c 80), windows: $(window_names)"
     screencapture -x "$dir/dock-main.png"
+
+    # This start read the secret the start before it wrote encrypted. Ending it writes the settings again: still
+    # encrypted means it could be read
+    local pid
+    pid=$(osascript -e 'tell application "System Events" to get unix id of (first process whose name is "ShareX")' 2>> "$dir/keys.txt")
+    hand_over "$dir" -ExitShareX
+    case "$pid" in
+        ''|*[!0-9]*)
+            echo "dock: the app was not found, so -ExitShareX was not checked: $pid"
+            return
+            ;;
+    esac
+    for _ in $(seq 1 30); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "dock: -ExitShareX left the app running"
+    else
+        echo "dock: -ExitShareX ended the app"
+        check_secret dock
+        echo "dock: the log on decrypting: $(grep -hs -c "Could not decrypt" "$personal"/Logs/*.txt | head -1) lines"
+    fi
 }
 
 # Runs while the app is up with a sound input chosen for recordings
@@ -720,6 +873,10 @@ check_retina() {
     if shot=$(newer_shot "$dir/mark" 30); then
         echo "retina: region picture is $(size_of "$shot")for a drag of 400 by 300 points, which is 800 by 600 pixels there"
         cp "$shot" "$dir/region.png"
+        # The toast that follows a capture, while it is up
+        sleep 1
+        screencapture -x "$dir/toast-main.png" "$dir/toast-second.png"
+        echo "retina: after the capture: windows: $(window_places)"
     else
         echo "retina: the drag gave no region picture"
         screencapture -x "$dir/region-after-main.png" "$dir/region-after-second.png"
@@ -729,6 +886,22 @@ check_retina() {
     wait "$region" 2>/dev/null
 
     check_recording "$dir" retina ScreenRecorder $((left + 200)) $((top + 200)) $((left + 600)) $((top + 500)) "400 by 300 points, which is 800 by 600 pixels there"
+
+    # The region picture pinned and in the editor, with the mouse on the Retina display. A picture of 800 by 600 pixels
+    # taken there is 400 by 300 points on it. The pictures of the two displays are for a person to look at
+    if [ -f "$dir/region.png" ]; then
+        swift "$here/macos-drag.swift" $((left + width / 2)) $((top + height / 2)) > /dev/null 2>&1
+        hand_over "$dir" -PinToScreenFromFile "$dir/region.png"
+        sleep 6
+        screencapture -x "$dir/pin-main.png" "$dir/pin-second.png"
+        echo "retina: the region picture pinned: windows: $(window_places)"
+        hand_over "$dir" -PinToScreenCloseAll
+        sleep 2
+        hand_over "$dir" -ImageEditor "$dir/region.png"
+        sleep 12
+        screencapture -x "$dir/editor-main.png" "$dir/editor-second.png"
+        echo "retina: the region picture in the editor: windows: $(window_places)"
+    fi
 
     swift "$here/macos-drag.swift" 300 300 > /dev/null 2>&1
 }
@@ -916,14 +1089,18 @@ launch first-run "Start screen opening."
 
 mkdir -p "$personal"
 echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/ApplicationConfig.json"
+# The check in this start fails nothing itself, so a main window that does not come up still fails the run
+check=check_windows
 launch main-window "Startup time:"
+check=""
 
 rm -rf "$shots"
 check=check_capture
 launch capture "Startup time:" -PrintScreen
 check=""
 
-# Nothing in this start fails the check yet either
+# Nothing in this start fails the check yet either. The uploader settings hold a value that is kept encrypted
+echo '{ "Paste_eeUserKey": "a secret for the check" }' > "$personal/UploadersConfig.json"
 failed_before=$failed
 check=check_menu
 launch menu "Startup time:" -silent
