@@ -50,7 +50,12 @@ public partial class MonitorTestWindow : Window
     private void OnOpened(object? sender, EventArgs e)
     {
         Screen? screen = null;
-        if (NativeMethods.GetCursorPos(out POINT cursorPosition))
+        if (!OperatingSystem.IsWindows())
+        {
+            System.Drawing.Point pointer = CaptureHelpers.ToWindowPosition(CaptureHelpers.GetCursorPosition());
+            screen = Screens.ScreenFromPoint(new PixelPoint(pointer.X, pointer.Y));
+        }
+        else if (NativeMethods.GetCursorPos(out POINT cursorPosition))
         {
             screen = Screens.ScreenFromPoint(new PixelPoint(cursorPosition.X, cursorPosition.Y));
         }

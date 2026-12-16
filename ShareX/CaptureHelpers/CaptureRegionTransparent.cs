@@ -46,7 +46,7 @@ namespace ShareX
 
         protected override async Task<TaskMetadata> ExecuteAsync(TaskSettings taskSettings)
         {
-            bool activeMonitorMode = taskSettings.CaptureSettings.RegionCaptureOptions.ActiveMonitorMode;
+            bool activeMonitorMode = taskSettings.CaptureSettings.RegionCaptureOptions.ActiveMonitorMode || !System.OperatingSystem.IsWindows();
             Rectangle screenBounds = activeMonitorMode
                 ? CaptureHelpers.GetActiveScreenBounds()
                 : CaptureHelpers.GetScreenBounds();

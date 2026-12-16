@@ -135,12 +135,15 @@ public static class RegionCaptureTasks
             CaptureCursor = false
         };
 
-        Rectangle screenBounds = options.ActiveMonitorMode
+        // One display at a time on macOS, where a window is cut off at the edge of its display.
+        bool activeMonitorMode = options.ActiveMonitorMode || !System.OperatingSystem.IsWindows();
+
+        Rectangle screenBounds = activeMonitorMode
             ? CaptureHelpers.GetActiveScreenBounds()
             : CaptureHelpers.GetScreenBounds();
 
         // The capture is already a new bitmap owned by this request, so it is handed over without a copy.
-        SKBitmap frozenScreenshot = options.ActiveMonitorMode
+        SKBitmap frozenScreenshot = activeMonitorMode
             ? screenshot.CaptureActiveMonitor()
             : screenshot.CaptureFullscreen();
 

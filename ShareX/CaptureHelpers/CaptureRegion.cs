@@ -54,9 +54,12 @@ namespace ShareX
         protected async Task<TaskMetadata> ExecuteRegionCaptureAvaloniaAsync(TaskSettings taskSettings)
         {
             Screenshot screenshot = TaskHelpers.GetScreenshot(taskSettings);
-            screenshot.CaptureCursor = false;
+            // On macOS the cursor is part of the picture the system hands over; on Windows it is laid over it below.
+            screenshot.CaptureCursor = !OperatingSystem.IsWindows() && taskSettings.CaptureSettings.ShowCursor;
 
-            bool activeMonitorMode = taskSettings.CaptureSettings.RegionCaptureOptions.ActiveMonitorMode;
+            // A window on macOS belongs to one display and is cut off at its edge, so the overlay covers the display the
+            // mouse is on.
+            bool activeMonitorMode = taskSettings.CaptureSettings.RegionCaptureOptions.ActiveMonitorMode || !OperatingSystem.IsWindows();
             Rectangle screenBounds = activeMonitorMode
                 ? CaptureHelpers.GetActiveScreenBounds()
                 : CaptureHelpers.GetScreenBounds();
@@ -69,7 +72,7 @@ namespace ShareX
             SKBitmap cursorBitmap = null;
             Point cursorPosition = Point.Empty;
 
-            if (taskSettings.CaptureSettings.ShowCursor)
+            if (taskSettings.CaptureSettings.ShowCursor && OperatingSystem.IsWindows())
             {
                 CursorData cursorData = new CursorData();
                 if (cursorData.IsVisible)

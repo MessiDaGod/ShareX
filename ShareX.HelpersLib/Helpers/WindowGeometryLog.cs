@@ -99,6 +99,11 @@ public static class WindowGeometryLog
 
         Dispatcher.UIThread.Post(() =>
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
             try
             {
                 IntPtr handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
@@ -179,6 +184,7 @@ public static class WindowGeometryLog
         return dpi > 0 ? dpi / 96.0 : null;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static uint GetDpiForWindowSafe(IntPtr handle)
     {
         try

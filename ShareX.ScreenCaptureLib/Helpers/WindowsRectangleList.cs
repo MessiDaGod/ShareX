@@ -48,6 +48,13 @@ namespace ShareX.ScreenCaptureLib
 
         public List<SimpleWindowInfo> GetWindowInfoList()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                // macOS lists windows front to back, and gives no way into the controls inside one.
+                return MacOSDesktop.GetWindows().Where(x => !IgnoreHandleList.Contains((IntPtr)x.ID))
+                    .Select(x => new SimpleWindowInfo((IntPtr)x.ID, x.Pixels) { IsWindow = true }).ToList();
+            }
+
             windows = new List<SimpleWindowInfo>();
             parentHandles = new HashSet<IntPtr>();
 
@@ -59,6 +66,7 @@ namespace ShareX.ScreenCaptureLib
                     cts.CancelAfter(Timeout);
                 }
 
+                [System.Runtime.Versioning.SupportedOSPlatform("windows")]
                 bool EvalWindow(IntPtr hWnd, IntPtr _)
                 {
                     return CheckHandle(hWnd, null);
@@ -101,6 +109,7 @@ namespace ShareX.ScreenCaptureLib
             return result;
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private bool CheckHandle(IntPtr handle, Rectangle? clipRect)
         {
             if (cts != null && cts.IsCancellationRequested)

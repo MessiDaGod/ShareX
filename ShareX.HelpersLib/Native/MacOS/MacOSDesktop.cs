@@ -204,6 +204,21 @@ namespace ShareX.HelpersLib
                 (float)(pixels.Width / display.Scale), (float)(pixels.Height / display.Scale));
         }
 
+        /// <summary>A pixel as the point macOS places a window at.</summary>
+        public static Point PixelsToPoints(Point pixels)
+        {
+            MacOSDisplay[] displays = GetDisplays();
+            MacOSDisplay display = displays.FirstOrDefault(d => d.Pixels.Contains(pixels)) ?? FindDisplay(displays, new Rectangle(pixels, new Size(1, 1)));
+
+            if (display == null)
+            {
+                return pixels;
+            }
+
+            return new Point((int)Math.Round(display.Points.X + ((pixels.X - display.Pixels.X) / display.Scale)),
+                (int)Math.Round(display.Points.Y + ((pixels.Y - display.Pixels.Y) / display.Scale)));
+        }
+
         public static Point GetCursorPosition()
         {
             IntPtr eventRef = MacOSNative.CGEventCreate(IntPtr.Zero);
@@ -287,9 +302,17 @@ namespace ShareX.HelpersLib
             return window == null ? IntPtr.Zero : (IntPtr)window.ID;
         }
 
+        /// <summary>A window's title, or its application's name where macOS keeps the title back.</summary>
         public static string GetWindowTitle(IntPtr handle)
         {
-            return GetWindow(handle)?.Title ?? "";
+            MacOSWindow window = GetWindow(handle);
+
+            if (window == null)
+            {
+                return "";
+            }
+
+            return string.IsNullOrEmpty(window.Title) ? window.OwnerName : window.Title;
         }
 
         /// <summary>The process that owns a window, or null when the window or the process is gone.</summary>

@@ -49,6 +49,11 @@ namespace ShareX.ScreenCaptureLib
 
         public List<WindowInfo> GetWindowsList()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                return MacOSDesktop.GetWindows().Select(x => (IntPtr)x.ID).Where(x => !IgnoreWindows.Contains(x)).Select(x => new WindowInfo(x)).ToList();
+            }
+
             windows = new List<WindowInfo>();
             EnumWindowsProc ewp = EvalWindows;
             NativeMethods.EnumWindows(ewp, IntPtr.Zero);

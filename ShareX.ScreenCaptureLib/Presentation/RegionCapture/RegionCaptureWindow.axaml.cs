@@ -572,6 +572,7 @@ public partial class RegionCaptureWindow : Window
 
             ApplyPixelSize();
             Helpers.EnsureWindowPosition(this, _request.ScreenBounds.X, _request.ScreenBounds.Y);
+            if (OperatingSystem.IsMacOS()) MacOSWindows.CoverMenuBar(this);
             if (GetRenderScaling() != _appliedPixelScaling)
             {
                 UpdatePixelTransforms();
@@ -1157,7 +1158,7 @@ public partial class RegionCaptureWindow : Window
     /// </summary>
     private IEnumerable<WindowGeometryCheck> GetGeometryChecks()
     {
-        if (_request == null)
+        if (_request == null || !OperatingSystem.IsWindows())
         {
             yield break;
         }
@@ -2562,7 +2563,7 @@ public partial class RegionCaptureWindow : Window
         // Set Position exactly once, while the HWND still has its small initial size, on the monitor Windows will take the
         // overlay's DPI from once it spans the desktop, so Avalonia and Windows agree on its scale. Then move it into place
         // in screen pixels without reassigning Position, which would let Avalonia change its cached scale.
-        System.Drawing.Point anchor = RegionCaptureFixedScale.GetDpiAnchor(_request.ScreenBounds);
+        System.Drawing.Point anchor = CaptureHelpers.ToWindowPosition(RegionCaptureFixedScale.GetDpiAnchor(_request.ScreenBounds));
         Position = new PixelPoint(anchor.X, anchor.Y);
 
         // From here the overlay spans monitors and is sized in device pixels. Keep the scale it now has, or Windows switches

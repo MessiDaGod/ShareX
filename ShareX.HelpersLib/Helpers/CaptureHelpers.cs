@@ -88,6 +88,21 @@ namespace ShareX.HelpersLib
             return new Rectangle(ClientToScreen(r.Location), r.Size);
         }
 
+        /// <summary>
+        /// Where a window has to be put for its corner to be on this screen pixel. Windows places windows in pixels and
+        /// macOS in points, which are two pixels wide on a Retina display.
+        /// </summary>
+        public static Point ToWindowPosition(Point pixels)
+        {
+            return OperatingSystem.IsWindows() ? pixels : MacOSDesktop.PixelsToPoints(pixels);
+        }
+
+        /// <summary>The pixels of a part of the screen, without the mouse cursor.</summary>
+        public static SkiaSharp.SKBitmap CaptureRectangle(Rectangle rect)
+        {
+            return OperatingSystem.IsWindows() ? WindowsImageInterop.Capture(rect) : MacOSScreenCapture.CaptureRectangle(rect, false);
+        }
+
         public static Point GetCursorPosition()
         {
             if (!OperatingSystem.IsWindows()) return MacOSDesktop.GetCursorPosition();

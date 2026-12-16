@@ -141,7 +141,7 @@ public partial class VideoPlayerWindow : Window
     {
         if (_closed) return;
         // Pointer events over the native video HWND do not reach Avalonia.
-        if (NativeMethods.GetCursorPos(out POINT cursor))
+        if (OperatingSystem.IsWindows() && NativeMethods.GetCursorPos(out POINT cursor))
         {
             PixelPoint pointer = new(cursor.X, cursor.Y);
             if (pointer != _lastPointer && new Rect(_viewport.Bounds.Size).Contains(_viewport.PointToClient(pointer)))

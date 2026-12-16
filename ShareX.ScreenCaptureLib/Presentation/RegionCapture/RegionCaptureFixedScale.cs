@@ -79,6 +79,7 @@ internal static unsafe partial class RegionCaptureFixedScale
     /// Drops WM_DPICHANGED before Avalonia sees it, so the window keeps its scale and its size in device pixels. Windows does
     /// not resize a window that leaves WM_DPICHANGED unhandled.
     /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvStdcall) })]
     private static nint WindowProcedure(IntPtr hwnd, uint message, nuint wParam, nint lParam, nuint id, nuint data)
     {

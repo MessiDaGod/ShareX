@@ -91,7 +91,7 @@ public sealed class RegionCaptureTransparentWindow : Window
         // Set Position once while the window is still small, on the monitor Windows takes the spanning window's DPI from;
         // see RegionCaptureWindow.ConfigureInitialPixelBounds. Keep that DPI while the window spans monitors with different
         // scaling, as region capture does.
-        DrawingPoint anchor = RegionCaptureFixedScale.GetDpiAnchor(_screenBounds);
+        DrawingPoint anchor = CaptureHelpers.ToWindowPosition(RegionCaptureFixedScale.GetDpiAnchor(_screenBounds));
         Position = new PixelPoint(anchor.X, anchor.Y);
         RegionCaptureFixedScale.Apply(TryGetPlatformHandle()?.Handle ?? IntPtr.Zero);
         ApplyPixelSize();
@@ -213,6 +213,7 @@ public sealed class RegionCaptureTransparentWindow : Window
     {
         ApplyPixelSize();
         Helpers.EnsureWindowPosition(this, _screenBounds.X, _screenBounds.Y);
+        if (OperatingSystem.IsMacOS()) MacOSWindows.CoverMenuBar(this);
         WindowGeometryLog.Record(this, "Region selection (transparent)", _screenBounds, trackDpiChanges: true);
         DisableWindowTransitions();
         Cursor = CursorAssetLoader.GetCrosshairCursor(GetScaling());

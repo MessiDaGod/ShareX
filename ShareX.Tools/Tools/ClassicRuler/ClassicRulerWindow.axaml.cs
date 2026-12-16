@@ -93,7 +93,7 @@ public partial class ClassicRulerWindow : Window
         int bottom = screens.Max(screen => screen.Bounds.Bottom);
         _screenBounds = new PixelRect(left, top, right - left, bottom - top);
 
-        using (SKBitmap capture = WindowsImageInterop.Capture(new DrawingRectangle(left, top, _screenBounds.Width, _screenBounds.Height)))
+        using (SKBitmap capture = CaptureHelpers.CaptureRectangle(new DrawingRectangle(left, top, _screenBounds.Width, _screenBounds.Height)))
         {
             _screenshot = BitmapConversionHelpers.ToAvaloniBitmap(capture);
         }
