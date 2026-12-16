@@ -744,6 +744,9 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
     }
 
     public bool DefaultPrinterOverrideVisible => !Settings.PrintSettings.ShowPrintDialog;
+    // ShareX's own print settings window is built on Windows' printing. macOS prints through its own panel
+    public bool WindowsPrintSettingsVisible => !OperatingSystem.IsMacOS();
+    public bool MacOSPrintSettingsVisible => OperatingSystem.IsMacOS();
     public string DefaultPrinterOverride { get => Settings.PrintSettings.DefaultPrinterOverride; set => SetSetting(Settings.PrintSettings.DefaultPrinterOverride, value, x => Settings.PrintSettings.DefaultPrinterOverride = x); }
 
     public EnumOption<ProxyMethod>? SelectedProxyMethod

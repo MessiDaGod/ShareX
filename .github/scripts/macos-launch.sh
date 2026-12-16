@@ -9,6 +9,8 @@
 #                menu bar has to hold About ShareX and Settings, and Quit in it has to end the app. Fails nothing yet
 #   dock         with Show ShareX in the Dock off: the Dock has to be without it, and the main window has to come up
 #                in front when asked for. Fails nothing yet
+#   print        with Print among the tasks after a capture: a capture has to bring up macOS's print panel, which
+#                Escape closes. Fails nothing yet
 #   sound        a recording with the first sound input FFmpeg lists, where this Mac has one. Fails nothing yet
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
@@ -411,6 +413,24 @@ check_menu() {
     fi
 }
 
+# check_print <folder>: runs while the app is up with Print among the tasks after a capture. A capture should bring up
+# macOS's print panel, which the CI Macs show with no printer in it; Escape closes it again
+check_print() {
+    local dir="$1"
+
+    hand_over "$dir" -PrintScreen
+    sleep 12
+    screencapture -x "$dir/print-panel.png"
+    echo "print: after a capture: windows: $(window_names)"
+    echo "print: sheets and dialogs: $(osascript -e 'tell application "System Events" to get {name, subrole} of every window of (first process whose name is "ShareX")' 2>&1 | head -c 300)"
+    osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "ShareX") to true' 2>> "$dir/keys.txt"
+    sleep 1
+    osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    sleep 4
+    echo "print: after Escape: windows: $(window_names)"
+    grep -hs -E "printed|Printing was cancelled|Could not print|Printer not found" "$personal"/Logs/*.txt | tail -3 | cut -c1-300 | sed "s/^/print: log: /"
+}
+
 # Runs while the app is up with Show ShareX in the Dock off
 check_dock() {
     local dir="$1"
@@ -695,6 +715,13 @@ echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "ShowInDock": fal
 failed_before=$failed
 check=check_dock
 launch dock "Startup time:"
+check=""
+failed=$failed_before
+
+echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "DefaultTaskSettings": { "AfterCaptureJob": "CopyImageToClipboard, SaveImageToFile, SendImageToPrinter" } }' > "$personal/ApplicationConfig.json"
+failed_before=$failed
+check=check_print
+launch print "Startup time:"
 check=""
 failed=$failed_before
 echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/ApplicationConfig.json"

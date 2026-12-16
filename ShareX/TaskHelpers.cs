@@ -756,6 +756,12 @@ namespace ShareX
 
         public static void PrintImage(Image img)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                PrintImageWithMacOS(img);
+                return;
+            }
+
             if (!IsWindowsOrTell("Printing")) return;
 
             if (ApplicationState.Settings.DontShowPrintSettingsDialog)
@@ -773,6 +779,38 @@ namespace ShareX
                     ApplicationState.Settings.PrintSettings,
                     owner: MainWindowIntegration.Instance);
             }
+        }
+
+        // macOS's own print panel stands in for ShareX's print settings window, which is built on Windows' printing.
+        // The picture is copied out first: the caller may dispose of it before the panel closes
+        [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+        private static void PrintImageWithMacOS(Image img)
+        {
+            if (img == null) return;
+
+            byte[] png;
+
+            using (SKData data = img.Encode(SKEncodedImageFormat.Png, 100))
+            {
+                if (data == null) return;
+                png = data.ToArray();
+            }
+
+            int width = img.Width, height = img.Height;
+            PrintSettings printSettings = ApplicationState.Settings.PrintSettings;
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                try
+                {
+                    MacOSPrinting.PrintImage(png, width, height, printSettings.ShowPrintDialog, printSettings.DefaultPrinterOverride);
+                }
+                catch (Exception e)
+                {
+                    DebugHelper.WriteException(e, "Could not print the picture.");
+                    MessageBox.Show(e.Message, "ShareX", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                }
+            });
         }
 
         public static Bitmap ApplyImageEffects(Bitmap bmp, TaskSettingsImage taskSettingsImage)
