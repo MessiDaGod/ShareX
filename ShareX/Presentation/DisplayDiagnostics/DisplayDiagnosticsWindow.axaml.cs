@@ -73,7 +73,8 @@ public partial class DisplayDiagnosticsWindow : Window
         try
         {
             result = OperatingSystem.IsWindows() ? DisplayDiagnosticsCollector.Collect(this) :
-                new DisplayDiagnosticsResult { Text = "The display report is not available on macOS yet." };
+                OperatingSystem.IsMacOS() ? MacOSDisplayDiagnosticsCollector.Collect(this) :
+                new DisplayDiagnosticsResult { Text = "The display report is not available on this system." };
         }
         catch (Exception e)
         {
