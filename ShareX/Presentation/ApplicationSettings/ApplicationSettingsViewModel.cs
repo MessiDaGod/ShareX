@@ -1083,7 +1083,7 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
 
     private void RefreshStartWithWindows()
     {
-        StartWithWindowsText = Strings.ApplicationSettingsForm_cbStartWithWindows_Text;
+        StartWithWindowsText = OperatingSystem.IsMacOS() ? "Open ShareX when you sign in to this Mac" : Strings.ApplicationSettingsForm_cbStartWithWindows_Text;
         StartWithWindowsEnabled = false;
 
         try
