@@ -150,7 +150,11 @@ internal static class AvaloniaClipboard
                 }
                 else
                 {
-                    object value = await transfer.Items.First(x => x.Formats.Contains(format)).TryGetRawAsync(format);
+                    // macOS lists old names such as NSStringPboardType for the clipboard as a whole and for no
+                    // one item of it. What they name is read under its own format
+                    IAsyncDataTransferItem item = transfer.Items.FirstOrDefault(x => x.Formats.Contains(format));
+                    if (item == null) continue;
+                    object value = await item.TryGetRawAsync(format);
                     if (value is AvaloniaBitmap bitmap)
                     {
                         using (bitmap)

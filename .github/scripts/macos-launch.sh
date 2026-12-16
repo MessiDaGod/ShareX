@@ -266,6 +266,10 @@ check_tools() {
         echo "$label: $job: windows: $(window_names)"
     done
 
+    # The pinned picture is the whole screen and stays on top, so the tools after it would open out of sight
+    hand_over "$dir" -PinToScreenCloseAll
+    sleep 2
+
     for job in OpenHistory OpenImageHistory ColorPicker QRCode HashCheck ClipboardViewer VideoConverter ImageCombiner; do
         hand_over "$dir" "-$job"
         sleep 8
