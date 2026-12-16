@@ -13,11 +13,21 @@ on:
 permissions:
   contents: read
 
+# Only the newest push is worth a Mac: an older run still waiting for one is dropped
+concurrency:
+  group: macos-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    name: Build and launch
-    runs-on: macos-latest
+    name: Build and launch (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # Apple silicon and Intel. GitHub often has no Apple silicon Mac free, and then that job ends without running
+        runner: [macos-latest, macos-15-intel]
 
     steps:
       - name: Checkout
@@ -38,6 +48,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: macos-launch
+          name: macos-launch-${{ matrix.runner }}
           path: ${{ runner.temp }}/launch
           if-no-files-found: ignore
