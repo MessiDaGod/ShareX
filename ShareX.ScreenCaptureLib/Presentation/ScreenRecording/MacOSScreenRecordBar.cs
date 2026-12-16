@@ -65,6 +65,7 @@ public sealed class MacOSScreenRecordBar : Window
     private readonly Button _abortButton;
     private TimeSpan _countdown;
     private bool _closed;
+    private bool _movedByUser;
 
     /// <param name="area">The recorded area, in pixels.</param>
     public MacOSScreenRecordBar(DrawingRectangle area)
@@ -130,6 +131,7 @@ public sealed class MacOSScreenRecordBar : Window
         {
             if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
+                _movedByUser = true;
                 BeginMoveDrag(e);
             }
         };
@@ -137,7 +139,10 @@ public sealed class MacOSScreenRecordBar : Window
         Content = bar;
 
         _timer.Tick += (_, _) => UpdateText();
-        Opened += OnOpened;
+        // macOS opens the window at a size of its own and fits it to the bar a moment later, and the bar grows and
+        // shrinks with its text, so it is placed again whenever its size changes
+        Opened += (_, _) => Place();
+        SizeChanged += (_, _) => Place();
     }
 
     /// <summary>Counts down to the start of the recording.</summary>
@@ -238,12 +243,15 @@ public sealed class MacOSScreenRecordBar : Window
         _text.Text = value.ToString(value.TotalHours >= 1 ? "h\\:mm\\:ss" : "mm\\:ss");
     }
 
-    private void OnOpened(object? sender, EventArgs e)
+    private void Place()
     {
+        if (_closed || _movedByUser || !IsVisible)
+        {
+            return;
+        }
+
         try
         {
-            MacOSWindows.HideFromCapture(this);
-
             MacOSDisplay? display = MacOSDesktop.FindDisplay(MacOSDesktop.GetDisplays(), _area);
 
             if (display == null)
@@ -267,6 +275,12 @@ public sealed class MacOSScreenRecordBar : Window
             DrawingRectangle bar = GetBarPlace(_area, free, width, height, gap);
             Position = ScreenPixels.ToWindowPosition(new PixelPoint(bar.X, bar.Y));
             DebugHelper.WriteLine($"Screen recording bar at {bar.X}, {bar.Y}, {bar.Width} by {bar.Height} pixels, for the area {_area}.");
+
+            if (bar.IntersectsWith(_area))
+            {
+                // There was no room for it outside the recording
+                MacOSWindows.HideFromCapture(this);
+            }
         }
         catch (Exception ex)
         {

@@ -356,7 +356,6 @@ namespace ShareX.ScreenCaptureLib
 
             // https://ffmpeg.org/ffmpeg-devices.html#avfoundation
             args.Append("-f avfoundation ");
-            args.Append("-thread_queue_size 1024 ");
             args.Append("-pixel_format bgr0 "); // As on Windows: color is not halved before the encoder sees it
             args.Append($"-capture_cursor {cursor} ");
             args.Append($"-framerate {framerate} ");

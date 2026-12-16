@@ -167,6 +167,9 @@ namespace ShareX
             stopSignal.Reset();
             ApplicationState.Settings.ScreenRecordRegion = area;
 
+            MacOSRegionFrame frame = new MacOSRegionFrame(area, Avalonia.Media.Colors.Goldenrod);
+            frame.Show();
+
             MacOSScreenRecordBar bar = new MacOSScreenRecordBar(area);
             bar.StopRequested += StopRecording;
             bar.AbortRequested += AbortRecording;
@@ -176,7 +179,7 @@ namespace ShareX
 
             try
             {
-                path = await Task.Run(() => Record(taskSettings, metadata, area, fps, twoPass, bar));
+                path = await Task.Run(() => Record(taskSettings, metadata, area, fps, twoPass, bar, frame));
             }
             catch (Exception e)
             {
@@ -186,6 +189,7 @@ namespace ShareX
             finally
             {
                 bar.CloseBar();
+                frame.CloseFrame();
                 screenRecorder?.Dispose();
                 screenRecorder = null;
             }
@@ -220,7 +224,8 @@ namespace ShareX
         }
 
         // Runs off the UI thread, and returns the file the recording is in, or null when there is none
-        private static string Record(TaskSettings taskSettings, TaskMetadata metadata, Rectangle area, int fps, bool twoPass, MacOSScreenRecordBar bar)
+        private static string Record(TaskSettings taskSettings, TaskMetadata metadata, Rectangle area, int fps, bool twoPass,
+            MacOSScreenRecordBar bar, MacOSRegionFrame frame)
         {
             TaskSettingsCapture settings = taskSettings.CaptureSettings;
             FFmpegOptions ffmpegOptions = settings.FFmpegOptions;
@@ -263,6 +268,7 @@ namespace ShareX
             recorder.RecordingStarted += () =>
             {
                 bar.ShowRecording();
+                frame.SetColor(Avalonia.Media.Colors.Red);
 
                 // Asked to stop while FFmpeg was still starting, when there was nothing yet to tell
                 if (stopRequested)
@@ -289,6 +295,7 @@ namespace ShareX
 
             if (twoPass)
             {
+                frame.CloseFrame();
                 bar.ShowEncoding(-1);
                 path = Encode(recorder, path, metadata, taskSettings);
             }

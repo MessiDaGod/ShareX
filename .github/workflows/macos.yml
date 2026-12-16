@@ -44,7 +44,8 @@ jobs:
       # ShareX records the screen with FFmpeg, which a Mac does not come with. Without it the recording check is left out
       - name: Install FFmpeg
         continue-on-error: true
-        run: command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg
+        timeout-minutes: 12
+        run: bash .github/scripts/macos-ffmpeg.sh
 
       - name: Launch
         run: bash .github/scripts/macos-launch.sh

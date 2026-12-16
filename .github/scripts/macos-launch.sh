@@ -117,6 +117,39 @@ check_recording() {
     fi
 }
 
+# check_scrolling <folder> <label>
+# Opens a long text in TextEdit, starts a scrolling capture, drags an area inside the text and says how tall the picture
+# came out. The area is 300 by 500, so anything taller was joined from more than one picture. Fails nothing yet.
+check_scrolling() {
+    local dir="$1" label="$2" line
+
+    seq 1 400 | sed 's/$/ a line of the long text that the scrolling capture scrolls through/' > "$dir/long.txt"
+    open -a TextEdit "$dir/long.txt"
+    sleep 6
+    osascript -e 'tell application "TextEdit" to set bounds of front window to {0, 40, 380, 700}' 2>> "$dir/keys.txt"
+    sleep 2
+    hand_over "$dir" -ScrollingCapture
+    sleep 8
+    screencapture -x "$dir/scrolling-open.png"
+    swift "$here/macos-drag.swift" 40 130 340 630 > "$dir/scrolling-drag.txt" 2>&1
+
+    for _ in $(seq 1 120); do
+        line=$(grep -hs "Scrolling capture ended" "$personal"/Logs/*.txt | tail -1)
+        [ -n "$line" ] && break
+        sleep 1
+    done
+
+    sleep 3
+    screencapture -x "$dir/scrolling-done.png"
+    if [ -n "$line" ]; then
+        echo "$label: $line"
+    else
+        echo "$label: the scrolling capture did not end in two minutes"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+    osascript -e 'tell application "TextEdit" to quit saving no' 2>> "$dir/keys.txt"
+}
+
 # Runs while the app is up beside a second display of two pixels to a point
 check_retina() {
     local dir="$1" second left top width height pixels_wide pixels_high shot region
@@ -270,6 +303,8 @@ check_capture() {
     # Screen recording, as a video and as a GIF
     check_recording "$dir" capture ScreenRecorder 200 200 600 500 "400 by 300"
     check_recording "$dir" capture ScreenRecorderGIF 200 200 500 400 "300 by 200"
+
+    check_scrolling "$dir" capture
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"
