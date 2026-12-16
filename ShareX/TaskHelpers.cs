@@ -933,7 +933,7 @@ namespace ShareX
 
         public static async Task OpenScrollingCapture(TaskSettings taskSettings = null)
         {
-            if (!IsWindowsOrTell(HotkeyType.ScrollingCapture)) return;
+            if (!OperatingSystem.IsMacOS() && !IsWindowsOrTell(HotkeyType.ScrollingCapture)) return;
 
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
 

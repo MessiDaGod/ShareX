@@ -109,6 +109,25 @@ namespace ShareX.HelpersLib
         public static extern bool CGRequestScreenCaptureAccess();
 
         [DllImport(CoreGraphics)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool CGPreflightPostEventAccess();
+
+        [DllImport(CoreGraphics)]
+        [return: MarshalAs(UnmanagedType.I1)]
+        public static extern bool CGRequestPostEventAccess();
+
+        // Not CGEventCreateScrollWheelEvent: that one takes its wheels as variable arguments, which Apple silicon passes
+        // on the stack, where a call from .NET does not put them.
+        [DllImport(CoreGraphics)]
+        public static extern IntPtr CGEventCreateScrollWheelEvent2(IntPtr source, uint units, uint wheelCount, int wheel1, int wheel2, int wheel3);
+
+        [DllImport(CoreGraphics)]
+        public static extern IntPtr CGEventCreateKeyboardEvent(IntPtr source, ushort virtualKey, [MarshalAs(UnmanagedType.I1)] bool keyDown);
+
+        [DllImport(CoreGraphics)]
+        public static extern void CGEventPost(uint tap, IntPtr eventRef);
+
+        [DllImport(CoreGraphics)]
         public static extern IntPtr CGWindowListCopyWindowInfo(uint option, uint relativeToWindow);
 
         [DllImport(CoreGraphics)]

@@ -41,7 +41,6 @@ using ImageFormat = SkiaSharp.SKEncodedImageFormat;
 
 namespace ShareX.ScreenCaptureLib;
 
-[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public partial class ScrollingCaptureWindow : Window
 {
     private static readonly Cursor PanCursor = new(StandardCursorType.SizeAll);
@@ -174,6 +173,7 @@ public partial class ScrollingCaptureWindow : Window
         try
         {
             ScrollingCaptureStatus status = await _service.StartCaptureAsync();
+            DebugHelper.WriteLine($"Scrolling capture ended: {status}, {_service.Result?.Width ?? 0} by {_service.Result?.Height ?? 0} pixels.");
             SetStatus(status);
             _playNotificationSound?.Invoke();
         }

@@ -60,6 +60,12 @@ namespace ShareX.HelpersLib
         [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
         private static extern void SendUnsigned(IntPtr receiver, IntPtr selector, nuint value);
 
+        [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
+        private static extern IntPtr SendIntForPointer(IntPtr receiver, IntPtr selector, int value);
+
+        [DllImport(ObjectiveC, EntryPoint = "objc_getClass")]
+        private static extern IntPtr GetClass([MarshalAs(UnmanagedType.LPStr)] string name);
+
         // An NSPoint is two doubles, and is passed as two doubles are
         [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
         private static extern void SendPoint(IntPtr receiver, IntPtr selector, double x, double y);
@@ -130,6 +136,51 @@ namespace ShareX.HelpersLib
             catch (Exception e)
             {
                 DebugHelper.WriteException(e, "Could not move the window.");
+            }
+        }
+
+        /// <summary>
+        /// Makes a window something to look at only: clicks go to whatever is under it, and it casts no shadow. For a
+        /// frame drawn around part of the screen.
+        /// </summary>
+        public static void LetMouseThrough(Window window)
+        {
+            try
+            {
+                IntPtr nativeWindow = GetNativeWindow(window);
+
+                if (nativeWindow != IntPtr.Zero)
+                {
+                    SendInteger(nativeWindow, GetSelector("setIgnoresMouseEvents:"), 1);
+                    SendInteger(nativeWindow, GetSelector("setHasShadow:"), 0);
+                }
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e, "Could not let the mouse through the window.");
+            }
+        }
+
+        /// <summary>
+        /// Brings another application forward, so that it gets the keys. Which of its windows comes to the front is the
+        /// application's choice: picking one takes the accessibility permission.
+        /// </summary>
+        public static void ActivateApplication(int processID)
+        {
+            try
+            {
+                IntPtr application = processID > 0 ?
+                    SendIntForPointer(GetClass("NSRunningApplication"), GetSelector("runningApplicationWithProcessIdentifier:"), processID) : IntPtr.Zero;
+
+                if (application != IntPtr.Zero)
+                {
+                    // NSApplicationActivateIgnoringOtherApps, which newer versions of macOS ignore and older ones need
+                    SendUnsigned(application, GetSelector("activateWithOptions:"), 1 << 1);
+                }
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e, "Could not bring the application forward.");
             }
         }
 

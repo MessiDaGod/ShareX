@@ -34,7 +34,6 @@ using Bitmap = SkiaSharp.SKBitmap;
 
 namespace ShareX.ScreenCaptureLib
 {
-    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     internal class ScrollingCaptureManager : IDisposable
     {
         public ScrollingCaptureOptions Options { get; private set; }
@@ -84,8 +83,15 @@ namespace ShareX.ScreenCaptureLib
 
         public async Task<ScrollingCaptureStatus> StartCapture()
         {
-            if (!IsCapturing && selectedWindow != null && !selectedRectangle.IsEmpty)
+            // On macOS the wheel turns whatever is under the mouse, so an area with no window ShareX knows of can be scrolled too
+            if (!IsCapturing && (selectedWindow != null || OperatingSystem.IsMacOS()) && !selectedRectangle.IsEmpty)
             {
+                if (OperatingSystem.IsMacOS() && !MacOSInput.CanSend(true))
+                {
+                    throw new InvalidOperationException("macOS has not allowed ShareX to scroll other applications. Allow ShareX under " +
+                        "System Settings, Privacy & Security, Accessibility, then start the scrolling capture again.");
+                }
+
                 IsCapturing = true;
                 stopRequested = false;
                 status = ScrollingCaptureStatus.Failed;
@@ -94,24 +100,46 @@ namespace ShareX.ScreenCaptureLib
                 bestIgnoreBottomOffset = 0;
                 Reset();
 
-                ScrollingCaptureRegionWindow regionWindow = null;
+                Avalonia.Controls.Window regionWindow = null;
 
                 if (Options.ShowRegion)
                 {
-                    regionWindow = new ScrollingCaptureRegionWindow(selectedRectangle);
-                    regionWindow.Show();
+                    if (OperatingSystem.IsWindows())
+                    {
+                        regionWindow = new ScrollingCaptureRegionWindow(selectedRectangle);
+                    }
+                    else if (OperatingSystem.IsMacOS())
+                    {
+                        regionWindow = new MacOSRegionFrame(selectedRectangle, Avalonia.Media.Colors.Red, 1);
+                    }
+
+                    regionWindow?.Show();
                 }
 
                 try
                 {
-                    selectedWindow.Activate();
+                    if (OperatingSystem.IsMacOS())
+                    {
+                        ActivateMacOS();
+                    }
+                    else
+                    {
+                        selectedWindow.Activate();
+                    }
 
                     await Task.Delay(Options.StartDelay);
 
                     if (Options.AutoScrollTop)
                     {
-                        InputHelpers.SendKeyPress(VirtualKeyCode.HOME);
-                        NativeMethods.SendMessage(selectedWindow.Handle, (int)WindowsMessages.VSCROLL, (int)ScrollBarCommands.SB_TOP, 0);
+                        if (OperatingSystem.IsWindows())
+                        {
+                            InputHelpers.SendKeyPress(VirtualKeyCode.HOME);
+                            NativeMethods.SendMessage(selectedWindow.Handle, (int)WindowsMessages.VSCROLL, (int)ScrollBarCommands.SB_TOP, 0);
+                        }
+                        else if (OperatingSystem.IsMacOS())
+                        {
+                            MacOSInput.KeyPress(MacOSInput.KeyHome);
+                        }
 
                         await Task.Delay(Options.ScrollDelay);
                     }
@@ -130,26 +158,13 @@ namespace ShareX.ScreenCaptureLib
                             break;
                         }
 
-                        switch (Options.ScrollMethod)
+                        if (OperatingSystem.IsWindows())
                         {
-                            case ScrollMethod.MouseWheel:
-                                InputHelpers.SendMouseWheel(-120 * Options.ScrollAmount);
-                                break;
-                            case ScrollMethod.DownArrow:
-                                for (int i = 0; i < Options.ScrollAmount; i++)
-                                {
-                                    InputHelpers.SendKeyPress(VirtualKeyCode.DOWN);
-                                }
-                                break;
-                            case ScrollMethod.PageDown:
-                                InputHelpers.SendKeyPress(VirtualKeyCode.NEXT);
-                                break;
-                            case ScrollMethod.ScrollMessage:
-                                for (int i = 0; i < Options.ScrollAmount; i++)
-                                {
-                                    NativeMethods.SendMessage(selectedWindow.Handle, (int)WindowsMessages.VSCROLL, (int)ScrollBarCommands.SB_LINEDOWN, 0);
-                                }
-                                break;
+                            ScrollWindows();
+                        }
+                        else if (OperatingSystem.IsMacOS())
+                        {
+                            ScrollMacOS();
                         }
 
                         Stopwatch timer = Stopwatch.StartNew();
@@ -205,6 +220,90 @@ namespace ShareX.ScreenCaptureLib
             return status;
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+        private void ScrollWindows()
+        {
+            switch (Options.ScrollMethod)
+            {
+                case ScrollMethod.MouseWheel:
+                    InputHelpers.SendMouseWheel(-120 * Options.ScrollAmount);
+                    break;
+                case ScrollMethod.DownArrow:
+                    for (int i = 0; i < Options.ScrollAmount; i++)
+                    {
+                        InputHelpers.SendKeyPress(VirtualKeyCode.DOWN);
+                    }
+                    break;
+                case ScrollMethod.PageDown:
+                    InputHelpers.SendKeyPress(VirtualKeyCode.NEXT);
+                    break;
+                case ScrollMethod.ScrollMessage:
+                    for (int i = 0; i < Options.ScrollAmount; i++)
+                    {
+                        NativeMethods.SendMessage(selectedWindow.Handle, (int)WindowsMessages.VSCROLL, (int)ScrollBarCommands.SB_LINEDOWN, 0);
+                    }
+                    break;
+            }
+        }
+
+        // The application the area is over gets the keys, and the mouse is put over the area, where the wheel is felt
+        [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+        private void ActivateMacOS()
+        {
+            if (selectedWindow != null)
+            {
+                MacOSWindow window = MacOSDesktop.GetWindow(selectedWindow.Handle);
+
+                if (window != null)
+                {
+                    MacOSWindows.ActivateApplication(window.ProcessID);
+                }
+            }
+
+            // Left where the user put it when it is well inside the area: moving it can bring up what shows under a resting mouse
+            Rectangle inside = Rectangle.Inflate(selectedRectangle, -Math.Min(10, selectedRectangle.Width / 4), -Math.Min(10, selectedRectangle.Height / 4));
+
+            if (!inside.Contains(MacOSDesktop.GetCursorPosition()))
+            {
+                MacOSDesktop.SetCursorPosition(selectedRectangle.X + (selectedRectangle.Width / 2), selectedRectangle.Y + (selectedRectangle.Height / 2));
+            }
+        }
+
+        [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+        private void ScrollMacOS()
+        {
+            switch (Options.ScrollMethod)
+            {
+                default:
+                case ScrollMethod.MouseWheel:
+                // macOS has no message that scrolls a window, so that choice turns the wheel as well
+                case ScrollMethod.ScrollMessage:
+                    MacOSInput.ScrollDown(GetMacOSWheelPoints(Options.ScrollAmount, selectedRectangle,
+                        MacOSDesktop.FindDisplay(MacOSDesktop.Displays, selectedRectangle)?.Scale ?? 1));
+                    break;
+                case ScrollMethod.DownArrow:
+                    for (int i = 0; i < Options.ScrollAmount; i++)
+                    {
+                        MacOSInput.KeyPress(MacOSInput.KeyDownArrow);
+                    }
+                    break;
+                case ScrollMethod.PageDown:
+                    MacOSInput.KeyPress(MacOSInput.KeyPageDown);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// How far one step of the wheel scrolls on macOS, in points: 60 for each unit of the scroll amount, which is about
+        /// what a notch of a wheel does on Windows, and never more than a third of the area, so that two pictures in a row
+        /// always share enough rows to be joined.
+        /// </summary>
+        public static int GetMacOSWheelPoints(int scrollAmount, Rectangle area, double scale)
+        {
+            int heightPoints = (int)(area.Height / (scale > 0 ? scale : 1));
+            return Math.Max(1, Math.Min(Math.Max(1, scrollAmount) * 60, heightPoints / 3));
+        }
+
         public void StopCapture()
         {
             if (IsCapturing)
@@ -229,9 +328,10 @@ namespace ShareX.ScreenCaptureLib
 
             selectedRectangle = selection.Value.Rectangle;
             selectedWindow = selection.Value.WindowInfo;
-            return selectedWindow != null;
+            return selectedWindow != null || (OperatingSystem.IsMacOS() && selectedRectangle.IsValid());
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private bool IsScrollReachedBottom(IntPtr handle)
         {
             SCROLLINFO scrollInfo = new SCROLLINFO();
