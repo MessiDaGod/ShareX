@@ -86,7 +86,7 @@ namespace ShareX.HelpersLib
 
         protected bool Run(string path, string args)
         {
-            if (!string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase))
+            if (OperatingSystem.IsWindows() && !string.Equals(Path.GetExtension(path), ".exe", StringComparison.OrdinalIgnoreCase))
             {
                 return false;
             }
@@ -95,6 +95,12 @@ namespace ShareX.HelpersLib
             int errorCode = Open(path, args);
             IsEncoding = false;
             bool result = errorCode == 0;
+            if (!result)
+            {
+                string output = Output.ToString();
+                DebugHelper.WriteLine($"FFmpeg ended with exit code {errorCode}. The end of what it wrote:\r\n" +
+                    (output.Length > 3000 ? output.Substring(output.Length - 3000) : output));
+            }
             if (!result && ShowError)
             {
                 OutputBoxWindowIntegration.Show(Output.ToString(), Localization.Strings.FFmpegCLIManager_Error_title, true);

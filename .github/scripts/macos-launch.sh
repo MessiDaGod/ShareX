@@ -3,7 +3,7 @@
 #   first-run    a first run, which has to reach the welcome window
 #   main-window  the welcome window switched off, which has to reach the main window
 #   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture.
-#                A hotkey is pressed and a region is dragged as well, and what each did is reported
+#                A hotkey is pressed, a region is dragged and a region is recorded as well, and what each did is reported
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
@@ -76,6 +76,47 @@ hand_over() {
     wait "$pid" 2>/dev/null
 }
 
+# check_recording <folder> <label> <job> <x1> <y1> <x2> <y2> <what the drag is in pixels>
+# Starts a recording job, drags its area, lets it record, stops it and says what the file holds. Fails nothing yet.
+check_recording() {
+    local dir="$1" label="$2" job="$3" video="" name
+
+    if ! command -v ffmpeg > /dev/null; then
+        echo "$label: no FFmpeg here, so $job was not tried"
+        return
+    fi
+
+    touch "$dir/record-mark"
+    sleep 1
+    hand_over "$dir" "-$job"
+    sleep 8
+    swift "$here/macos-drag.swift" "$4" "$5" "$6" "$7" > "$dir/$job-drag.txt" 2>&1
+    sleep 10
+    screencapture -x "$dir/$job-recording.png"
+    echo "$label: $job: windows while recording: $(osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 300)"
+    hand_over "$dir" -StopScreenRecording
+
+    for _ in $(seq 1 60); do
+        video=$(find "$shots" \( -name '*.mp4' -o -name '*.gif' \) -newer "$dir/record-mark" 2>/dev/null | head -1)
+        # A recording that is still being written or encoded has FFmpeg running
+        if [ -n "$video" ] && ! pgrep -x ffmpeg > /dev/null; then
+            break
+        fi
+        sleep 1
+    done
+
+    if [ -n "$video" ]; then
+        sleep 2
+        name=$(basename "$video")
+        echo "$label: $job wrote $name, $(wc -c < "$video" | tr -d ' ') bytes: width, height, frames, seconds: $(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,duration -of csv=p=0 "$video" 2>&1 | tr '\n' ' ')for a drag of $8"
+        cp "$video" "$dir/$job-$name"
+    else
+        echo "$label: $job wrote no file"
+        screencapture -x "$dir/$job-after.png"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+}
+
 # Runs while the app is up beside a second display of two pixels to a point
 check_retina() {
     local dir="$1" second left top width height pixels_wide pixels_high shot region
@@ -127,6 +168,8 @@ check_retina() {
     kill -0 "$region" 2>/dev/null && kill -9 "$region" 2>/dev/null
     wait "$region" 2>/dev/null
 
+    check_recording "$dir" retina ScreenRecorder $((left + 200)) $((top + 200)) $((left + 600)) $((top + 500)) "400 by 300 points, which is 800 by 600 pixels there"
+
     swift "$here/macos-drag.swift" 300 300 > /dev/null 2>&1
 }
 
@@ -138,7 +181,7 @@ check_capture() {
         first=$(find "$shots" -name '*.png' | head -1)
         screencapture -x "$dir/reference.png"
         echo "capture: full screen picture is $(size_of "$first"), the system's own is $(size_of "$dir/reference.png")"
-        echo "capture: the clipboard holds: $(osascript -e 'clipboard info' 2>&1 | head -c 200)"
+        echo "capture: the clipboard holds: $(osascript -e 'clipboard info' 2> /dev/null | head -c 200)"
         if [ "$(size_of "$first")" != "$(size_of "$dir/reference.png")" ]; then
             echo "capture: the full screen picture is not the size of the screen"
             failed=1
@@ -223,6 +266,10 @@ check_capture() {
         sleep 2
     done
     echo "capture: the rulers were opened and closed; see Ruler.png and ClassicRuler.png"
+
+    # Screen recording, as a video and as a GIF
+    check_recording "$dir" capture ScreenRecorder 200 200 600 500 "400 by 300"
+    check_recording "$dir" capture ScreenRecorderGIF 200 200 500 400 "300 by 200"
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"

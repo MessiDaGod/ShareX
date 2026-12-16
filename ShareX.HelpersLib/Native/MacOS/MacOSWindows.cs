@@ -134,6 +134,28 @@ namespace ShareX.HelpersLib
         }
 
         /// <summary>
+        /// Asks macOS to leave a window out of pictures and recordings of the screen. Newer versions of macOS no longer
+        /// honor it for every way of capturing, so nothing may depend on it.
+        /// </summary>
+        public static void HideFromCapture(Window window)
+        {
+            try
+            {
+                IntPtr nativeWindow = GetNativeWindow(window);
+
+                if (nativeWindow != IntPtr.Zero)
+                {
+                    // NSWindowSharingNone
+                    SendUnsigned(nativeWindow, GetSelector("setSharingType:"), 0);
+                }
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e, "Could not hide the window from screen capture.");
+            }
+        }
+
+        /// <summary>
         /// Puts a window over the menu bar and the Dock, on whichever Space is showing. A topmost window stays under both,
         /// which leaves them live above a screenshot that is meant to cover the screen.
         /// </summary>

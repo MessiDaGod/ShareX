@@ -25,11 +25,16 @@
 
 using ShareX.HelpersLib;
 using System;
+using System.IO;
 
 namespace ShareX.ScreenCaptureLib
 {
     public class FFmpegOptions
     {
+        // Where FFmpeg is found outside Windows when it is not beside ShareX: Homebrew on Apple silicon, Homebrew on Intel
+        // and anything installed by hand, MacPorts, a Linux package.
+        private static readonly string[] UnixFFmpegPaths = ["/opt/homebrew/bin/ffmpeg", "/usr/local/bin/ffmpeg", "/opt/local/bin/ffmpeg", "/usr/bin/ffmpeg"];
+
         // General
         public bool OverrideCLIPath { get; set; } = false;
         public string CLIPath { get; set; } = "";
@@ -73,6 +78,24 @@ namespace ShareX.ScreenCaptureLib
                 if (OverrideCLIPath && !string.IsNullOrEmpty(CLIPath))
                 {
                     return FileHelpers.GetAbsolutePath(CLIPath);
+                }
+
+                if (!OperatingSystem.IsWindows())
+                {
+                    string beside = FileHelpers.GetAbsolutePath("ffmpeg");
+
+                    if (!File.Exists(beside))
+                    {
+                        foreach (string path in UnixFFmpegPaths)
+                        {
+                            if (File.Exists(path))
+                            {
+                                return path;
+                            }
+                        }
+                    }
+
+                    return beside;
                 }
 
                 return FileHelpers.GetAbsolutePath("ffmpeg.exe");

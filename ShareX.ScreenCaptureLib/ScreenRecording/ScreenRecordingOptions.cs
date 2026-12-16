@@ -93,7 +93,11 @@ namespace ShareX.ScreenCaptureLib
 
             string framerate = isCustom ? "$fps$" : FPS.ToString();
 
-            if (IsRecording)
+            if (IsRecording && OperatingSystem.IsMacOS())
+            {
+                AppendMacOSScreenInput(args, framerate, isCustom);
+            }
+            else if (IsRecording)
             {
                 if (FFmpeg.IsVideoSourceSelected)
                 {
@@ -304,7 +308,8 @@ namespace ShareX.ScreenCaptureLib
                 }
             }
 
-            if (FFmpeg.IsAudioSourceSelected)
+            // A recording on macOS has no sound yet, so it gets no audio encoder either
+            if (FFmpeg.IsAudioSourceSelected && !(IsRecording && OperatingSystem.IsMacOS()))
             {
                 switch (FFmpeg.AudioCodec)
                 {
@@ -335,6 +340,76 @@ namespace ShareX.ScreenCaptureLib
             args.Append($"\"{output}\"");
 
             return args.ToString();
+        }
+
+        /// <summary>
+        /// macOS records one display at a time, whole, so the input is the display most of the area is on and a crop
+        /// filter cuts the area out of it. The video and audio sources chosen for Windows mean nothing here.
+        /// </summary>
+        [System.Runtime.Versioning.SupportedOSPlatform("macos")]
+        private void AppendMacOSScreenInput(StringBuilder args, string framerate, bool isCustom)
+        {
+            MacOSDisplay[] displays = MacOSDesktop.GetDisplays();
+            MacOSDisplay display = MacOSDesktop.FindDisplay(displays, CaptureArea);
+            int screenIndex = display != null ? display.Index : 0;
+            string cursor = isCustom ? "$cursor$" : DrawCursor ? "1" : "0";
+
+            // https://ffmpeg.org/ffmpeg-devices.html#avfoundation
+            args.Append("-f avfoundation ");
+            args.Append("-thread_queue_size 1024 ");
+            args.Append("-pixel_format bgr0 "); // As on Windows: color is not halved before the encoder sees it
+            args.Append($"-capture_cursor {cursor} ");
+            args.Append($"-framerate {framerate} ");
+            args.Append($"-i \"Capture screen {screenIndex}:none\" ");
+
+            if (isCustom)
+            {
+                args.Append("-vf \"crop=$area_width$:$area_height$:$area_x$:$area_y$\" ");
+            }
+            else if (display != null)
+            {
+                string crop = GetMacOSCropFilter(CaptureArea, display.Pixels, FFmpeg.IsEvenSizeRequired);
+
+                if (crop != null)
+                {
+                    args.Append($"-vf \"{crop}\" ");
+                }
+            }
+        }
+
+        /// <summary>
+        /// The crop that cuts an area out of the picture of its display, or null for the whole display. It is written against
+        /// the size of the picture FFmpeg gets, so it is right whether that comes in the display's pixels or in its points.
+        /// </summary>
+        public static string GetMacOSCropFilter(Rectangle area, Rectangle display, bool evenSize)
+        {
+            area = Rectangle.Intersect(area, display);
+
+            if (area.Width <= 0 || area.Height <= 0 || display.Width <= 0 || display.Height <= 0)
+            {
+                return null;
+            }
+
+            if (area == display && (!evenSize || (display.Width % 2 == 0 && display.Height % 2 == 0)))
+            {
+                return null;
+            }
+
+            int x = area.X - display.X, y = area.Y - display.Y;
+            string width = $"iw*{area.Width}/{display.Width}", height = $"ih*{area.Height}/{display.Height}";
+
+            if (evenSize)
+            {
+                width = $"trunc({width}/2)*2";
+                height = $"trunc({height}/2)*2";
+            }
+            else
+            {
+                width = $"trunc({width})";
+                height = $"trunc({height})";
+            }
+
+            return $"crop={width}:{height}:trunc(iw*{x}/{display.Width}):trunc(ih*{y}/{display.Height})";
         }
 
         private void AppendInputDevice(StringBuilder args, string inputDevice, bool audioSource)

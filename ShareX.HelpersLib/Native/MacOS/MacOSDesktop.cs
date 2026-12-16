@@ -35,6 +35,8 @@ namespace ShareX.HelpersLib
     public sealed class MacOSDisplay
     {
         public uint ID { get; init; }
+        /// <summary>Its place in the system's list of active displays, which is how FFmpeg names a screen.</summary>
+        public int Index { get; init; }
         public bool Main { get; init; }
         /// <summary>Bounds in points, the unit macOS positions windows in. The main display starts at 0,0.</summary>
         public RectangleF Points { get; init; }
@@ -134,6 +136,7 @@ namespace ShareX.HelpersLib
                 displays.Add(new MacOSDisplay
                 {
                     ID = id,
+                    Index = i,
                     Main = id == mainID,
                     Points = new RectangleF((float)bounds.Origin.X, (float)bounds.Origin.Y, (float)bounds.Size.Width, (float)bounds.Size.Height),
                     Scale = scale,

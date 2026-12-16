@@ -885,6 +885,12 @@ namespace ShareX
 
         public static void StartScreenRecording(ScreenRecordOutput outputType, ScreenRecordStartMethod startMethod, TaskSettings taskSettings = null)
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSScreenRecordManager.StartStopRecording(outputType, startMethod, taskSettings ?? TaskSettings.GetDefaultTaskSettings());
+                return;
+            }
+
             if (!IsWindowsOrTell(outputType == ScreenRecordOutput.GIF ? HotkeyType.ScreenRecorderGIF : HotkeyType.ScreenRecorder)) return;
 
             if (taskSettings == null) taskSettings = TaskSettings.GetDefaultTaskSettings();
@@ -894,6 +900,12 @@ namespace ShareX
 
         public static void StopScreenRecording()
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSScreenRecordManager.StopRecording();
+                return;
+            }
+
             if (!OperatingSystem.IsWindows()) return;
 
             ScreenRecordManager.StopRecording();
@@ -908,6 +920,12 @@ namespace ShareX
 
         public static void AbortScreenRecording()
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSScreenRecordManager.AbortRecording();
+                return;
+            }
+
             if (!OperatingSystem.IsWindows()) return;
 
             ScreenRecordManager.AbortRecording();
@@ -2440,8 +2458,15 @@ namespace ShareX
 
             if (!File.Exists(ffmpegPath))
             {
-                MessageBox.Show(Strings.FFmpegDoesNotExistAtTheFollowingPath + "\r\n" + ffmpegPath,
-                    "ShareX - " + Strings.FFmpegIsMissing, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                string message = Strings.FFmpegDoesNotExistAtTheFollowingPath + "\r\n" + ffmpegPath;
+
+                if (OperatingSystem.IsMacOS())
+                {
+                    message += "\r\n\r\nShareX records the screen with FFmpeg. Install it with Homebrew (brew install ffmpeg), " +
+                        "or put the ffmpeg program beside ShareX.";
+                }
+
+                MessageBox.Show(message, "ShareX - " + Strings.FFmpegIsMissing, MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
                 return false;
             }

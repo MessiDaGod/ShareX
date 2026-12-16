@@ -172,6 +172,17 @@ internal static class ApplicationLifecycle
             return;
         }
 
+        if (OperatingSystem.IsMacOS() && MacOSScreenRecordManager.IsRecording)
+        {
+            if (MessageBox.Show(Strings.ShareXCannotBeClosedWhileScreenRecordingIsActive, ApplicationInfo.Name,
+                MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
+            {
+                MacOSScreenRecordManager.AbortRecording();
+            }
+
+            return;
+        }
+
         Exit();
     }
 }

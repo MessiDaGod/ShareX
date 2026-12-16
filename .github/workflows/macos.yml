@@ -41,6 +41,11 @@ jobs:
       - name: Build
         run: dotnet build ShareX.Mac.slnf --configuration Debug
 
+      # ShareX records the screen with FFmpeg, which a Mac does not come with. Without it the recording check is left out
+      - name: Install FFmpeg
+        continue-on-error: true
+        run: command -v ffmpeg || HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg
+
       - name: Launch
         run: bash .github/scripts/macos-launch.sh
 
