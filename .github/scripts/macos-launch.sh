@@ -61,20 +61,26 @@ newer_shot() {
     return 1
 }
 
-# hand_over <folder> <argument>: a second start hands the argument to the app that is running, and ends
+# hand_over <folder> <argument> [a file for it]: a second start hands the argument to the app that is running, and ends
 hand_over() {
-    local pid
-    "$app" "$2" >> "$1/second-stdout.txt" 2>> "$1/second-stderr.txt" &
+    local pid dir="$1"
+    shift
+    "$app" "$@" >> "$dir/second-stdout.txt" 2>> "$dir/second-stderr.txt" &
     pid=$!
     for _ in $(seq 1 30); do
         kill -0 "$pid" 2>/dev/null || break
         sleep 1
     done
     if kill -0 "$pid" 2>/dev/null; then
-        echo "The start with $2 did not end by itself"
+        echo "The start with $1 did not end by itself"
         kill -9 "$pid" 2>/dev/null
     fi
     wait "$pid" 2>/dev/null
+}
+
+# The names of the app's windows, as the system lists them
+window_names() {
+    osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 400
 }
 
 # check_recording <folder> <label> <job> <x1> <y1> <x2> <y2> <what the drag is in pixels>
@@ -177,6 +183,36 @@ check_highlighter() {
     hand_over "$dir" -MouseHighlighter
     sleep 3
     echo "$label: highlighter off: windows: $(osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 300)"
+}
+
+# check_tools <folder> <label>
+# Opens the tools a person uses after a capture, one after another, and keeps a picture of the screen with each in front.
+# The pictures are for a person to look at; what is reported is each tool's windows and what the log gained. The
+# windows are left open, each over the last. Fails nothing.
+check_tools() {
+    local dir="$1" label="$2" picture job lines log
+
+    log=$(ls "$personal"/Logs/*.txt 2>/dev/null | head -1)
+    lines=$(wc -l < "$log" | tr -d ' ')
+    picture=$(find "$shots" -name '*.png' -size +20k | head -1)
+    echo "$label: tools are given $(basename "$picture")"
+
+    for job in OCR ImageEditor PinToScreenFromFile; do
+        hand_over "$dir" "-$job" "$picture"
+        sleep 14
+        screencapture -x "$dir/tool-$job.png"
+        echo "$label: $job: windows: $(window_names)"
+    done
+
+    for job in OpenHistory OpenImageHistory ColorPicker QRCode HashCheck ClipboardViewer VideoConverter ImageCombiner; do
+        hand_over "$dir" "-$job"
+        sleep 8
+        screencapture -x "$dir/tool-$job.png"
+        echo "$label: $job: windows: $(window_names)"
+    done
+
+    echo "$label: tools: the log gained $(tail -n +"$((lines + 1))" "$log" | grep -c "Exception") exceptions:"
+    tail -n +"$((lines + 1))" "$log" | grep -A 4 "Exception" | cut -c1-300 | head -60
 }
 
 # Runs while the app is up beside a second display of two pixels to a point
@@ -335,8 +371,11 @@ check_capture() {
 
     check_scrolling "$dir" capture
 
-    # Last, because a press on the desktop brings Finder forward
+    # After the rest, because a press on the desktop brings Finder forward
     check_highlighter "$dir" capture
+
+    # Last, because it leaves its windows open
+    check_tools "$dir" capture
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"
