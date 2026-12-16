@@ -555,6 +555,14 @@ check_startup() {
     else
         echo "startup: unticked: the launch agent was taken away"
     fi
+
+    # A picture of every page of the settings, to look for what does not belong on a Mac
+    local page
+    for page in General Theme Integration Paths Settings "Main window" "Clipboard formats" Upload History Print Proxy Advanced; do
+        echo "settings: the $page page: $(click_element "$settings" "$page")"
+        sleep 2
+        screencapture -x "$dir/settings-$(echo "$page" | tr -d ' ').png"
+    done
 }
 
 # check_menu <folder>: runs while the app started with -silent is up, and ends it
