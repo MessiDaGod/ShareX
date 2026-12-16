@@ -7,9 +7,9 @@ Windows and a macOS implementation.
 
 ## Status (2026-12-15)
 
-The Mac build exists and takes screenshots. Everything in the first table was checked on GitHub's Macs, an
-Apple silicon one and an Intel one, both macOS 15, by a script that starts the app, presses keys, drags the
-mouse and reads what came out. **Nobody has run it on a Mac with a person in front of it yet.**
+The Mac build exists, takes screenshots and records the screen. Everything in the first table was checked on
+GitHub's Macs, an Apple silicon one and an Intel one, both macOS 15, by a script that starts the app, presses
+keys, drags the mouse and reads what came out. **Nobody has run it on a Mac with a person in front of it yet.**
 
 ### Build and run it on a Mac
 
@@ -17,6 +17,7 @@ mouse and reads what came out. **Nobody has run it on a Mac with a person in fro
 git pull                                  # branch my-sharex
 dotnet build ShareX.Mac.slnf -c Debug     # needs the .NET 11 SDK
 ShareX/bin/Debug/osx-arm64/ShareX         # osx-x64 on an Intel Mac
+brew install ffmpeg                       # for screen recording only
 ```
 
 `bash .github/scripts/macos-app.sh` makes `artifacts/macos/ShareX.app` instead: the app with its own .NET, an
@@ -25,6 +26,12 @@ Macs (Actions, "Build ShareX (macOS)") and keeps the zip as the artifact `ShareX
 silicon) or `ShareX-app-macos-15-intel`. macOS refuses a downloaded copy the first time, because the
 signature has no certificate behind it: allow it under Privacy & Security in System Settings, or run
 `xattr -dr com.apple.quarantine ShareX.app`. A copy built on the Mac itself is not refused.
+
+macOS ties what it has been told to allow an app, Screen Recording and Accessibility, to the app's signature.
+With no certificate the signature is the build, so every new build has to be allowed again.
+`bash .github/scripts/macos-signing-identity.sh`, run once on the Mac, makes a certificate there, and
+`macos-app.sh` signs with it from then on. The first signing asks for the login password: choose Always
+Allow. On the Apple silicon CI Mac two builds signed that way were one app to macOS.
 
 From Windows, `dotnet build ShareX.Mac.slnf -c Debug -p:ShareXTargetOS=macos` compiles the Mac build. That
 is how a change is checked before it is pushed; it proves nothing about how the app runs.
@@ -41,6 +48,14 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Hotkeys | all five registered, and pressing Control+Shift+3 took a picture |
 | A second start (`ShareX -RectangleRegion`) | hands its command to the running app and ends |
 | Pictures | saved under `~/Pictures/ShareX/<year>-<month>` |
+| The clipboard after a capture | holds the picture, read back on both |
+| Screen color picker | a click copies the color under the mouse, on both |
+| Ruler and classic ruler | open over the whole screen and measure a drag; the pictures were looked at |
+| Screen recording | a 400 by 300 drag gives a 400 by 300 video of ten seconds on both, and 800 by 600 on the Retina display. FFmpeg 9.1 from Homebrew on Apple silicon, 6.1.1 on Intel |
+| Recording as a GIF | written on Apple silicon. On Intel it came out empty; the cause is mended and not run again yet |
+| The bar and the frame of a recording | the bar sits under the area with the time, Stop and Abort, the frame around it; neither is in the recording |
+| Scrolling capture | a 300 by 500 area of a long text in TextEdit came out 301 by 5330 on Apple silicon. On Intel the failed GIF's error window was in the way |
+| Mouse highlighter | a held click shows its ring on both, and switching it on leaves the keyboard with the app in front |
 | The packaged `ShareX.app` | builds, signs and starts on both |
 
 The Retina display is a virtual one the script makes for the test
@@ -48,21 +63,26 @@ The Retina display is a virtual one the script makes for the test
 
 ### Written, and not checked anywhere
 
-- The notice that Screen Recording is not allowed (the CI Macs have the permission).
+- The notice that Screen Recording is not allowed, and the request for Accessibility that a scrolling capture
+  makes. The CI Macs have both permissions.
 - Start at sign-in (a launch agent in `~/Library/LaunchAgents`).
-- The screen color picker, which is the system's magnifier on macOS.
 - Encrypted settings values. The encryption itself was tested on Windows; the file permissions were not.
-- What is on the clipboard after a capture: the log says it was copied, and nothing read it back.
+- Display diagnostics (Debug menu). It compiles and has never been opened on a Mac.
+- Clicks shown in a recording: the highlighter was checked by itself, not while recording.
+- Signing with the certificate on a Mac with a person at it, where the keychain asks for the password.
 - Toasts, the tray menu, pinned pictures and the editor on a Retina display. Their placement was moved from
   pixels to points by reasoning, not by looking.
-- Uploads, history, OCR and the image editor beyond opening.
+- Uploads, history, OCR and the image editor beyond opening. The check now opens each and keeps a picture of
+  it; those pictures have not been looked at yet.
 
 ### Switched off on macOS
 
-Each of these says "… is not available on macOS yet" and does nothing: screen recording (video and GIF),
-scrolling capture, ruler and classic ruler, mouse highlighter, video player, video trimmer, borderless
-window, active window borderless and topmost, inspect window, printing. The display report window says the
-same. Checking for updates is off, because an update is a Windows installer.
+Each of these says "… is not available on macOS yet" and does nothing: video player, video trimmer (both
+are built on the Windows media player), borderless window, active window borderless and topmost, inspect
+window, printing. Checking for updates is off, because an update is a Windows installer.
+
+A recording on macOS has no sound, cannot be paused, has no options bar before it starts, and covers one
+display: an area that lies over two is cut down to the display most of it is on.
 
 ### Where the port went another way than the plan below
 
@@ -80,9 +100,19 @@ same. Checking for updates is off, because an update is a Windows installer.
 - **Capture runs `/usr/sbin/screencapture`**, not ScreenCaptureKit: there is no Swift library to build and
   sign. Displays, windows and the mouse come from CoreGraphics
   ([MacOSDesktop.cs](ShareX.HelpersLib/Native/MacOS/MacOSDesktop.cs)).
+- **Recording runs FFmpeg's `avfoundation` input**
+  ([MacOSScreenRecordManager.cs](ShareX/MacOSScreenRecordManager.cs)). FFmpeg records the whole display and
+  cuts the area out with a filter written against the size of the frame, so it holds whether FFmpeg hands
+  frames over in pixels or in points. FFmpeg is looked for beside ShareX, then where Homebrew and MacPorts
+  put it.
 - **ShareX counts in pixels on macOS, as it does on Windows; macOS places windows in points.**
   [ScreenPixels.cs](ShareX.HelpersLib/Helpers/ScreenPixels.cs) is the one place that converts. A window
   belongs to one display on macOS, so region capture always opens on the display under the mouse.
+- **The mouse highlighter looks at the buttons instead of hooking them.** macOS tells a program of other
+  programs' clicks only after the user allows it to watch all input. Looking two hundred times a second takes
+  no permission. Its sizes are points on macOS, so a highlight is as large on a Retina display as elsewhere.
+- **Scrolling capture turns the wheel under the mouse**, which takes the Accessibility permission. macOS
+  drops the wheel turns of a program that is not allowed without a word, so ShareX asks first and says so.
 - **Default hotkeys are Control+Shift+2 to 6**: 4 region, 3 full screen, 2 active window, 5 recording, 6 GIF.
   macOS keeps Command+Shift+3, 4 and 5 for itself.
 - **Secrets are not in the Keychain.** It asks for the login password after every rebuild of an app with no
@@ -99,13 +129,18 @@ same. Checking for updates is off, because an update is a Windows installer.
 3. The hotkeys while another app is in front.
 4. Copy a capture and paste it into another app.
 5. Start at sign-in, the menu bar icon's menu, a toast's place on the screen.
+6. Record a region (Control+Shift+5, after `brew install ffmpeg`): is the video sharp, is the bar where you
+   expect it, and does Stop end it?
+7. A scrolling capture of a long page in Safari. macOS asks for Accessibility the first time.
+8. If anything sits in the wrong place: Debug, Display diagnostics, and copy what it says.
 
 ### Next
 
-1. Screen recording through FFmpeg's `avfoundation` input (Phase 5 below). It is the largest thing missing.
-2. The rulers and scrolling capture, which need the overlay work region capture already got.
+1. Sound in a recording. A microphone comes through `avfoundation`; the Mac's own sound needs a loopback
+   driver such as BlackHole.
+2. The video player and the video trimmer, which are built on the Windows media player.
 3. An accessory app with no Dock icon (`LSUIElement`), as an option.
-4. A stable signature, so a rebuilt app keeps its Screen Recording permission.
+4. Pause in a recording, and the options bar before one.
 
 ## Where the code stood before the port (measured 2026-12-15, branch `my-sharex`, ShareX 22.5.0)
 
