@@ -96,10 +96,33 @@ internal static class AppPaths
 
             if (OperatingSystem.IsMacOS() && string.IsNullOrEmpty(PersonalPathManager.CustomPersonalPath))
             {
-                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), ApplicationInfo.Name);
+                return Path.Combine(MacOSPicturesFolder, ApplicationInfo.Name);
             }
 
             return Path.Combine(PersonalFolder, "Screenshots");
+        }
+    }
+
+    // The system gives no Pictures folder until one exists, and a path built on nothing lands beside the app.
+    private static string MacOSPicturesFolder
+    {
+        get
+        {
+            string pictures = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures, Environment.SpecialFolderOption.DoNotVerify);
+
+            if (string.IsNullOrEmpty(pictures))
+            {
+                string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile, Environment.SpecialFolderOption.DoNotVerify);
+
+                if (string.IsNullOrEmpty(home))
+                {
+                    home = Environment.GetEnvironmentVariable("HOME") ?? "";
+                }
+
+                pictures = string.IsNullOrEmpty(home) ? PersonalFolder : Path.Combine(home, "Pictures");
+            }
+
+            return pictures;
         }
     }
 
