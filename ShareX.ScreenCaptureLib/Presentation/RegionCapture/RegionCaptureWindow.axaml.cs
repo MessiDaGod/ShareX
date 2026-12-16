@@ -571,8 +571,8 @@ public partial class RegionCaptureWindow : Window
             }
 
             ApplyPixelSize();
-            Helpers.EnsureWindowPosition(this, _request.ScreenBounds.X, _request.ScreenBounds.Y);
             if (OperatingSystem.IsMacOS()) MacOSWindows.CoverMenuBar(this);
+            Helpers.EnsureWindowPosition(this, _request.ScreenBounds.X, _request.ScreenBounds.Y);
             if (GetRenderScaling() != _appliedPixelScaling)
             {
                 UpdatePixelTransforms();

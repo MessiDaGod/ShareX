@@ -919,6 +919,11 @@ namespace ShareX.HelpersLib
         public static void EnsureWindowPosition(Avalonia.Controls.Window window, int x, int y)
         {
             IntPtr handle = window.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSWindows.MoveTo(window, x, y);
+            }
+
             if (!OperatingSystem.IsWindows() || handle == IntPtr.Zero)
             {
                 return;

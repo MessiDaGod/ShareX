@@ -212,8 +212,8 @@ public sealed class RegionCaptureTransparentWindow : Window
     private void OnOpened(object? sender, EventArgs e)
     {
         ApplyPixelSize();
-        Helpers.EnsureWindowPosition(this, _screenBounds.X, _screenBounds.Y);
         if (OperatingSystem.IsMacOS()) MacOSWindows.CoverMenuBar(this);
+        Helpers.EnsureWindowPosition(this, _screenBounds.X, _screenBounds.Y);
         WindowGeometryLog.Record(this, "Region selection (transparent)", _screenBounds, trackDpiChanges: true);
         DisableWindowTransitions();
         Cursor = CursorAssetLoader.GetCrosshairCursor(GetScaling());

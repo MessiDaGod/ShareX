@@ -23,9 +23,12 @@
 
 #endregion License Information (GPL v3)
 
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Platform;
+using Avalonia.Threading;
 using System;
+using System.Linq;
 using System.Runtime.InteropServices;
 
 namespace ShareX.HelpersLib
@@ -57,6 +60,10 @@ namespace ShareX.HelpersLib
         [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
         private static extern void SendUnsigned(IntPtr receiver, IntPtr selector, nuint value);
 
+        // An NSPoint is two doubles, and is passed as two doubles are
+        [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
+        private static extern void SendPoint(IntPtr receiver, IntPtr selector, double x, double y);
+
         /// <summary>The NSWindow behind an Avalonia window, or zero before it has one.</summary>
         public static IntPtr GetNativeWindow(Window window)
         {
@@ -80,6 +87,50 @@ namespace ShareX.HelpersLib
         {
             IntPtr nativeWindow = GetNativeWindow(window);
             return nativeWindow == IntPtr.Zero ? IntPtr.Zero : SendForInteger(nativeWindow, GetSelector("windowNumber"));
+        }
+
+        /// <summary>
+        /// Puts a window's top left corner on a pixel of the desktop. macOS moves a window down to clear the menu bar as
+        /// it is shown, which leaves an overlay that is meant to cover a display one menu bar low.
+        /// </summary>
+        public static void MoveTo(Window window, int pixelX, int pixelY)
+        {
+            try
+            {
+                IntPtr nativeWindow = GetNativeWindow(window);
+                MacOSDisplay main = MacOSDesktop.Displays.FirstOrDefault(display => display.Main);
+
+                if (nativeWindow == IntPtr.Zero || main == null)
+                {
+                    return;
+                }
+
+                System.Drawing.Point points = MacOSDesktop.PixelsToPoints(new System.Drawing.Point(pixelX, pixelY));
+
+                // AppKit measures up from the bottom of the main display
+                SendPoint(nativeWindow, GetSelector("setFrameTopLeftPoint:"), points.X, main.Points.Height - points.Y);
+
+                Dispatcher.UIThread.Post(() =>
+                {
+                    try
+                    {
+                        PixelPoint position = window.Position;
+
+                        if (position.X != points.X || position.Y != points.Y)
+                        {
+                            DebugHelper.WriteLine($"Window asked to be at {points.X}, {points.Y} is at {position.X}, {position.Y}.");
+                        }
+                    }
+                    catch (Exception e)
+                    {
+                        DebugHelper.WriteException(e, "Could not read where the window is.");
+                    }
+                }, DispatcherPriority.Background);
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e, "Could not move the window.");
+            }
         }
 
         /// <summary>
