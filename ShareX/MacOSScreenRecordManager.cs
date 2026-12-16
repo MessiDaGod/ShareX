@@ -41,8 +41,9 @@ namespace ShareX
     /// <summary>
     /// Screen recording on macOS. FFmpeg records the display the area is on and cuts the area out of it. A pause ends
     /// FFmpeg, Resume starts it again into a file of its own, and the files are joined when the recording ends, as on
-    /// Windows. Restart throws the parts away and starts again. What ScreenRecordManager does on Windows and this does
-    /// not yet: the options bar before a recording, and recording without FFmpeg.
+    /// Windows. Restart throws the parts away and starts again. Without FFmpeg a video is recorded with the system's own
+    /// screencapture tool into a QuickTime movie, which cannot be paused; a GIF needs FFmpeg. What ScreenRecordManager
+    /// does on Windows and this does not yet: the options bar before a recording.
     /// </summary>
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     public static class MacOSScreenRecordManager
@@ -51,6 +52,12 @@ namespace ShareX
 
         private static readonly ManualResetEventSlim stopSignal = new ManualResetEventSlim(false);
         private static ScreenRecorder screenRecorder;
+
+        // Stops what is recording the current part: FFmpeg, or the system's screencapture tool
+        private static Action stopCapture;
+
+        // False when the recording is made without FFmpeg, whose single movie cannot be paused
+        private static volatile bool pauseAvailable;
         private static volatile bool stopRequested;
         private static volatile bool abortRequested;
         private static volatile bool pauseRequested;
@@ -90,7 +97,7 @@ namespace ShareX
             {
                 stopRequested = true;
                 stopSignal.Set();
-                screenRecorder?.StopRecording();
+                stopCapture?.Invoke();
             }
         }
 
@@ -100,7 +107,7 @@ namespace ShareX
         /// </summary>
         public static void PauseResumeRecording()
         {
-            if (!IsRecording || recorded || stopRequested)
+            if (!IsRecording || recorded || stopRequested || !pauseAvailable)
             {
                 return;
             }
@@ -113,7 +120,7 @@ namespace ShareX
             else if (capturing && !pauseRequested)
             {
                 pauseRequested = true;
-                screenRecorder?.StopRecording();
+                stopCapture?.Invoke();
             }
         }
 
@@ -137,7 +144,7 @@ namespace ShareX
             else if (capturing)
             {
                 restartRequested = true;
-                screenRecorder?.StopRecording();
+                stopCapture?.Invoke();
             }
         }
 
@@ -160,15 +167,25 @@ namespace ShareX
                 ffmpegOptions.VideoCodec = FFmpegVideoCodec.gif;
             }
 
+            // Without FFmpeg a video is recorded with the system's own tool, which has nothing to set; a GIF needs FFmpeg
+            bool useFFmpeg = ffmpegOptions.IsAnimatedImage || File.Exists(ffmpegOptions.FFmpegPath) || !MacOSScreenVideo.IsAvailable;
+
             // An animated picture is made from a recording that lost nothing, in a second pass
-            bool twoPass = settings.ScreenRecordTwoPassEncoding || ffmpegOptions.IsAnimatedImage;
+            bool twoPass = useFFmpeg && (settings.ScreenRecordTwoPassEncoding || ffmpegOptions.IsAnimatedImage);
             int fps = ffmpegOptions.VideoCodec == FFmpegVideoCodec.gif ? settings.GIFFPS : settings.ScreenRecordFPS;
 
-            DebugHelper.WriteLine("Starting screen recording. Video encoder: \"{0}\", FPS: {1}", ffmpegOptions.VideoCodec.GetDescription(), fps);
-
-            if (!TaskHelpers.CheckFFmpeg(taskSettings))
+            if (useFFmpeg)
             {
-                return;
+                DebugHelper.WriteLine("Starting screen recording. Video encoder: \"{0}\", FPS: {1}", ffmpegOptions.VideoCodec.GetDescription(), fps);
+
+                if (!TaskHelpers.CheckFFmpeg(taskSettings))
+                {
+                    return;
+                }
+            }
+            else
+            {
+                DebugHelper.WriteLine("Starting screen recording. FFmpeg was not found, so the system's screencapture tool records it.");
             }
 
             // A recording made without Screen Recording shows the desktop and none of the windows on it. The user is told
@@ -233,6 +250,7 @@ namespace ShareX
             capturing = false;
             paused = false;
             recorded = false;
+            pauseAvailable = useFFmpeg;
             stopSignal.Reset();
             ApplicationState.Settings.ScreenRecordRegion = area;
 
@@ -240,6 +258,7 @@ namespace ShareX
             frame.Show();
 
             MacOSScreenRecordBar bar = new MacOSScreenRecordBar(area);
+            bar.PauseAvailable = useFFmpeg;
             bar.PauseRequested += PauseResumeRecording;
             bar.RestartRequested += RestartRecording;
             bar.AskConfirmationOnAbort = settings.ScreenRecordAskConfirmationOnAbort;
@@ -258,7 +277,7 @@ namespace ShareX
                     highlighter = await ShareX.Tools.MouseHighlighterManager.BeginRecordingAsync(taskSettings.ToolsSettingsReference.MouseHighlighterOptions);
                 }
 
-                path = await Task.Run(() => Record(taskSettings, metadata, area, fps, twoPass, bar, frame));
+                path = await Task.Run(() => Record(taskSettings, metadata, area, display, useFFmpeg, fps, twoPass, bar, frame));
             }
             catch (Exception e)
             {
@@ -304,13 +323,13 @@ namespace ShareX
         }
 
         // Runs off the UI thread, and returns the file the recording is in, or null when there is none
-        private static string Record(TaskSettings taskSettings, TaskMetadata metadata, Rectangle area, int fps, bool twoPass,
-            MacOSScreenRecordBar bar, MacOSRegionFrame frame)
+        private static string Record(TaskSettings taskSettings, TaskMetadata metadata, Rectangle area, MacOSDisplay display, bool useFFmpeg,
+            int fps, bool twoPass, MacOSScreenRecordBar bar, MacOSRegionFrame frame)
         {
             TaskSettingsCapture settings = taskSettings.CaptureSettings;
             FFmpegOptions ffmpegOptions = settings.FFmpegOptions;
 
-            string extension = twoPass ? "mp4" : ffmpegOptions.Extension;
+            string extension = !useFFmpeg ? "mov" : twoPass ? "mp4" : ffmpegOptions.Extension;
             string folder = TaskHelpers.GetScreenshotsFolder(taskSettings, metadata);
             string path = TaskHelpers.HandleExistsFile(Path.Combine(folder, TaskHelpers.GetFileName(taskSettings, extension, metadata)), taskSettings);
 
@@ -346,46 +365,72 @@ namespace ShareX
                     string partPath = parts.Count == 0 ? path : FileHelpers.AppendTextToFileName(path, "-part" + (parts.Count + 1));
                     FileHelpers.DeleteFile(partPath);
 
-                    ScreenRecordingOptions options = new ScreenRecordingOptions()
+                    // A fixed length is the length of the whole recording, pauses left out
+                    float partDuration = duration > 0 ? Math.Max(0.1f, duration - (float)recordedTime.Elapsed.TotalSeconds) : 0;
+
+                    if (!useFFmpeg)
                     {
-                        IsRecording = true,
-                        IsLossless = twoPass,
-                        FFmpeg = ffmpegOptions,
-                        FPS = fps,
-                        // A fixed length is the length of the whole recording, pauses left out
-                        Duration = duration > 0 ? Math.Max(0.1f, duration - (float)recordedTime.Elapsed.TotalSeconds) : 0,
-                        OutputPath = partPath,
-                        CaptureArea = area,
-                        DrawCursor = settings.ScreenRecordShowCursor
-                    };
+                        MacOSScreenVideo video = new MacOSScreenVideo();
+                        video.RecordingStarted += () =>
+                        {
+                            capturing = true;
+                            recordedTime.Start();
+                            bar.ShowRecording();
+                            frame.SetColor(Avalonia.Media.Colors.Red);
 
-                    ScreenRecorder part = new ScreenRecorder(ScreenRecordOutput.FFmpeg, options, null, area);
-                    part.RecordingStarted += () =>
+                            if (stopRequested || restartRequested)
+                            {
+                                video.Stop();
+                            }
+                        };
+                        stopCapture = video.Stop;
+
+                        // Returns when the tool has ended
+                        video.Record(partPath, display, area, settings.ScreenRecordShowCursor, ffmpegOptions.IsAudioSourceSelected, partDuration);
+                    }
+                    else
                     {
-                        // The recorder says this for the second pass as well, which starts FFmpeg again
-                        if (recorded)
+                        ScreenRecordingOptions options = new ScreenRecordingOptions()
                         {
-                            return;
-                        }
+                            IsRecording = true,
+                            IsLossless = twoPass,
+                            FFmpeg = ffmpegOptions,
+                            FPS = fps,
+                            Duration = partDuration,
+                            OutputPath = partPath,
+                            CaptureArea = area,
+                            DrawCursor = settings.ScreenRecordShowCursor
+                        };
 
-                        capturing = true;
-                        recordedTime.Start();
-                        bar.ShowRecording();
-                        frame.SetColor(Avalonia.Media.Colors.Red);
-
-                        // Asked to stop, pause or restart while FFmpeg was still starting, when there was nothing yet to tell
-                        if (stopRequested || pauseRequested || restartRequested)
+                        ScreenRecorder part = new ScreenRecorder(ScreenRecordOutput.FFmpeg, options, null, area);
+                        part.RecordingStarted += () =>
                         {
-                            part.StopRecording();
-                        }
-                    };
-                    part.EncodingProgressChanged += bar.ShowEncoding;
-                    recorders.Add(part);
-                    recorder = part;
-                    screenRecorder = part;
+                            // The recorder says this for the second pass as well, which starts FFmpeg again
+                            if (recorded)
+                            {
+                                return;
+                            }
 
-                    // Returns when FFmpeg has ended
-                    part.StartRecording();
+                            capturing = true;
+                            recordedTime.Start();
+                            bar.ShowRecording();
+                            frame.SetColor(Avalonia.Media.Colors.Red);
+
+                            // Asked to stop, pause or restart while FFmpeg was still starting, when there was nothing yet to tell
+                            if (stopRequested || pauseRequested || restartRequested)
+                            {
+                                part.StopRecording();
+                            }
+                        };
+                        part.EncodingProgressChanged += bar.ShowEncoding;
+                        recorders.Add(part);
+                        recorder = part;
+                        screenRecorder = part;
+                        stopCapture = part.StopRecording;
+
+                        // Returns when FFmpeg has ended
+                        part.StartRecording();
+                    }
 
                     capturing = false;
                     recordedTime.Stop();
@@ -467,6 +512,7 @@ namespace ShareX
                 recorded = true;
                 capturing = false;
                 paused = false;
+                stopCapture = null;
 
                 foreach (ScreenRecorder part in recorders)
                 {

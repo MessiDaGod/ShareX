@@ -163,6 +163,13 @@ public sealed class MacOSScreenRecordBar : Window
     /// <summary>Abort then asks first: the timer's place says what a second press would do, for a few seconds.</summary>
     public bool AskConfirmationOnAbort { get; set; }
 
+    /// <summary>False leaves Pause off the bar, for a recording that cannot be paused. Set it before the bar is shown.</summary>
+    public bool PauseAvailable
+    {
+        get => _pauseButton.IsVisible;
+        set => _pauseButton.IsVisible = value;
+    }
+
     /// <summary>Counts down to the start of the recording.</summary>
     public void ShowCountdown(int milliseconds)
     {

@@ -13,6 +13,8 @@
 #                server has to receive the picture, and its address has to end up on the clipboard. Fails nothing yet
 #   print        with Print among the tasks after a capture: a capture has to bring up macOS's print panel, which
 #                Escape closes. Fails nothing yet
+#   noffmpeg     with FFmpeg's path set to one that is not there: a recording has to come out as a .mov file made
+#                by the system's screencapture tool. Fails nothing yet
 #   sound        a recording with the first sound input FFmpeg lists, where this Mac has one. Fails nothing yet
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
@@ -221,6 +223,42 @@ check_restart() {
         echo "$label: restart: wrote $(basename "$video"): width, height, frames, seconds: $(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,duration -of csv=p=0 "$video" 2>&1 | tr '\n' ' ')for about 5 seconds after a restart at 6"
     else
         echo "$label: restart: no file was written"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+}
+
+# check_noffmpeg <folder> <label>
+# Records a region for about eight seconds with FFmpeg's path set to one that is not there, so the system's screencapture
+# tool records it into a .mov file. Says how it went and what came out. Fails nothing yet.
+check_noffmpeg() {
+    local dir="$1" label="$2" video=""
+
+    touch "$dir/noffmpeg-mark"
+    sleep 1
+    hand_over "$dir" -ScreenRecorder
+    sleep 8
+    swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/noffmpeg-drag.txt" 2>&1
+    sleep 8
+    screencapture -x "$dir/noffmpeg-recording.png"
+    echo "$label: windows while recording: $(osascript -e 'tell application "System Events" to get name of every window of (first process whose name is "ShareX")' 2>&1 | head -c 300)"
+    hand_over "$dir" -StopScreenRecording
+
+    for _ in $(seq 1 40); do
+        video=$(find "$shots" -name '*.mov' -newer "$dir/noffmpeg-mark" 2>/dev/null | head -1)
+        if [ -n "$video" ] && ! pgrep -x screencapture > /dev/null; then
+            break
+        fi
+        sleep 1
+    done
+
+    grep -hs -E "FFmpeg was not found|with screencapture|screencapture ended|screencapture went on|screencapture did not stop|Screen recording" "$personal"/Logs/*.txt | tail -6 | cut -c1-300 | sed "s/^/$label: /"
+    if [ -n "$video" ]; then
+        sleep 2
+        echo "$label: wrote $(basename "$video"), $(wc -c < "$video" | tr -d ' ') bytes: width, height, frames, seconds: $(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,duration -of csv=p=0 "$video" 2>&1 | tr '\n' ' ')for a drag of 400 by 300 recorded about 8 seconds"
+        cp "$video" "$dir/noffmpeg-$(basename "$video")"
+    else
+        echo "$label: no .mov file was written"
+        screencapture -x "$dir/noffmpeg-after.png"
         osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
     fi
 }
@@ -792,6 +830,14 @@ echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "DefaultTaskSetti
 failed_before=$failed
 check=check_print
 launch print "Startup time:"
+check=""
+failed=$failed_before
+
+# A recording on a Mac without FFmpeg: its path is set to one that is not there
+echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false, "DefaultTaskSettings": { "CaptureSettings": { "FFmpegOptions": { "OverrideCLIPath": true, "CLIPath": "/nonexistent/ffmpeg" } } } }' > "$personal/ApplicationConfig.json"
+failed_before=$failed
+check=check_noffmpeg
+launch noffmpeg "Startup time:"
 check=""
 failed=$failed_before
 echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/ApplicationConfig.json"
