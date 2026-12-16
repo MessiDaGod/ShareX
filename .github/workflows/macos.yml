@@ -44,10 +44,23 @@ jobs:
       - name: Launch
         run: bash .github/scripts/macos-launch.sh
 
+      - name: Package
+        if: success() || failure()
+        run: bash .github/scripts/macos-app.sh "" "$RUNNER_TEMP/app" check
+
       - name: Upload launch report
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: macos-launch-${{ matrix.runner }}
           path: ${{ runner.temp }}/launch
+          if-no-files-found: ignore
+
+      # The zip holds ShareX.app with its signature; the artifact around it is a second zip
+      - name: Upload app
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ShareX-app-${{ matrix.runner }}
+          path: ${{ runner.temp }}/app/*.zip
           if-no-files-found: ignore
