@@ -4,9 +4,12 @@
 #   main-window  the welcome window switched off, which has to reach the main window
 #   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture.
 #                A hotkey is pressed and a region is dragged as well, and what each did is reported
+#   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
+#                it is reported and fails nothing yet
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
 set -u
 
+here="$(dirname "$0")"
 out="${RUNNER_TEMP:-/tmp}/launch"
 app="ShareX/bin/Debug/osx-arm64/ShareX"
 personal="$HOME/Library/Application Support/ShareX"
@@ -39,6 +42,92 @@ wait_for_shots() {
 
 size_of() {
     sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/ { printf "%s ", $2 }'
+}
+
+# newer_shot <marker file> <seconds>: waits for a picture written after the marker and prints its path
+newer_shot() {
+    local file
+    for _ in $(seq 1 "$2"); do
+        file=$(find "$shots" -name '*.png' -newer "$1" 2>/dev/null | head -1)
+        if [ -n "$file" ]; then
+            # Let the file be finished
+            sleep 2
+            echo "$file"
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+# hand_over <folder> <argument>: a second start hands the argument to the app that is running, and ends
+hand_over() {
+    local pid
+    "$app" "$2" >> "$1/second-stdout.txt" 2>> "$1/second-stderr.txt" &
+    pid=$!
+    for _ in $(seq 1 30); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+        echo "The start with $2 did not end by itself"
+        kill -9 "$pid" 2>/dev/null
+    fi
+    wait "$pid" 2>/dev/null
+}
+
+# Runs while the app is up beside a second display of two pixels to a point
+check_retina() {
+    local dir="$1" second left top width height pixels_wide pixels_high shot region
+
+    second=$(awk '$8 == "other" { print; exit }' "$out/retina-displays.txt")
+    if [ -z "$second" ]; then
+        echo "retina: the second display is not in the list"
+        return
+    fi
+    read -r _ left top width height pixels_wide pixels_high _ <<< "$second"
+
+    touch "$dir/mark"
+    sleep 1
+    hand_over "$dir" -PrintScreen
+    if shot=$(newer_shot "$dir/mark" 40); then
+        echo "retina: picture of the whole desktop is $(size_of "$shot")"
+        cp "$shot" "$dir/desktop.png"
+    else
+        echo "retina: no picture of the whole desktop"
+    fi
+
+    swift "$here/macos-drag.swift" $((left + width / 2)) $((top + height / 2)) > "$dir/move.txt" 2>&1
+    touch "$dir/mark"
+    sleep 1
+    hand_over "$dir" -ActiveMonitor
+    if shot=$(newer_shot "$dir/mark" 40); then
+        echo "retina: picture of the display under the mouse is $(size_of "$shot"), that display has $pixels_wide $pixels_high pixels"
+        cp "$shot" "$dir/monitor.png"
+    else
+        echo "retina: no picture of the display under the mouse"
+    fi
+
+    touch "$dir/mark"
+    sleep 1
+    "$app" -RectangleRegion > "$dir/region-stdout.txt" 2> "$dir/region-stderr.txt" &
+    region=$!
+    sleep 10
+    screencapture -x "$dir/region-main.png" "$dir/region-second.png"
+    swift "$here/macos-drag.swift" $((left + 200)) $((top + 200)) $((left + 600)) $((top + 500)) > "$dir/drag.txt" 2>&1
+    echo "retina: drag: $(tr '\n' ' ' < "$dir/drag.txt")"
+    if shot=$(newer_shot "$dir/mark" 30); then
+        echo "retina: region picture is $(size_of "$shot")for a drag of 400 by 300 points, which is 800 by 600 pixels there"
+        cp "$shot" "$dir/region.png"
+    else
+        echo "retina: the drag gave no region picture"
+        screencapture -x "$dir/region-after-main.png" "$dir/region-after-second.png"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+    kill -0 "$region" 2>/dev/null && kill -9 "$region" 2>/dev/null
+    wait "$region" 2>/dev/null
+
+    swift "$here/macos-drag.swift" 300 300 > /dev/null 2>&1
 }
 
 # Runs while the app started with -PrintScreen is up
@@ -96,7 +185,7 @@ check_capture() {
     region=$!
     sleep 10
     screencapture -x "$dir/region-open.png"
-    swift "$(dirname "$0")/macos-drag.swift" 200 200 600 500 > "$dir/drag.txt" 2>&1
+    swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/drag.txt" 2>&1
     echo "capture: drag: $(tr '\n' ' ' < "$dir/drag.txt")"
     if wait_for_shots $((before + 1)) 30; then
         newest=$(find "$shots" -name '*.png' -newer "$dir/region-open.png" | head -1)
@@ -190,6 +279,29 @@ rm -rf "$shots"
 check=check_capture
 launch capture "Startup time:" -PrintScreen
 check=""
+
+# One more start beside a second display. Nothing in it fails the check yet: no person has seen the app on one.
+helper="$out/virtual-display"
+if clang -fobjc-arc -framework Cocoa -framework CoreGraphics "$here/macos-virtual-display.m" -o "$helper" 2> "$out/virtual-display-build.txt"; then
+    "$helper" 1280 800 > "$out/virtual-display.txt" 2>&1 &
+    display=$!
+    sleep 6
+    if kill -0 "$display" 2>/dev/null; then
+        swift "$here/macos-displays.swift" > "$out/retina-displays.txt" 2>&1
+        sed 's/^/retina: display /' "$out/retina-displays.txt"
+        failed_before=$failed
+        check=check_retina
+        launch retina "Startup time:"
+        check=""
+        failed=$failed_before
+        kill "$display" 2>/dev/null
+        wait "$display" 2>/dev/null
+    else
+        echo "retina: no second display here: $(tr '\n' ' ' < "$out/virtual-display.txt")"
+    fi
+else
+    echo "retina: the display helper did not build: $(head -5 "$out/virtual-display-build.txt" | tr '\n' ' ')"
+fi
 
 ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i sharex | while read -r report; do
     cp "$HOME/Library/Logs/DiagnosticReports/$report" "$out/"

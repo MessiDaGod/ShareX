@@ -1,16 +1,17 @@
-// Presses the left mouse button at one place, moves to another and lets go, the way a person drags.
-// usage: swift macos-drag.swift <x1> <y1> <x2> <y2>   in points from the top left corner of the main display
+// Moves the mouse, or drags with it the way a person does: press the left button at one place, move to another, let go.
+// usage: swift macos-drag.swift <x> <y>                  moves the mouse there
+//        swift macos-drag.swift <x1> <y1> <x2> <y2>      drags from the first place to the second
+// The places are in points from the top left corner of the main display.
 import CoreGraphics
 import Foundation
 
 let numbers = CommandLine.arguments.dropFirst().compactMap { Double($0) }
-guard numbers.count == 4 else {
-    fputs("usage: swift macos-drag.swift <x1> <y1> <x2> <y2>\n", stderr)
+guard numbers.count == 2 || numbers.count == 4 else {
+    fputs("usage: swift macos-drag.swift <x1> <y1> [<x2> <y2>]\n", stderr)
     exit(2)
 }
 
 let from = CGPoint(x: numbers[0], y: numbers[1])
-let to = CGPoint(x: numbers[2], y: numbers[3])
 let source = CGEventSource(stateID: .hidSystemState)
 
 func post(_ type: CGEventType, _ place: CGPoint) {
@@ -23,7 +24,15 @@ func post(_ type: CGEventType, _ place: CGPoint) {
 }
 
 print("May post events: \(CGPreflightPostEventAccess())")
+CGWarpMouseCursorPosition(from)
 post(.mouseMoved, from)
+
+if numbers.count == 2 {
+    print("Moved to \(from)")
+    exit(0)
+}
+
+let to = CGPoint(x: numbers[2], y: numbers[3])
 usleep(400_000)
 post(.leftMouseDown, from)
 let steps = 20
