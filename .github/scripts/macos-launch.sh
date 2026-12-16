@@ -614,7 +614,7 @@ echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/Ap
 if command -v ffmpeg > /dev/null; then
     ffmpeg -hide_banner -f avfoundation -list_devices true -i "" > "$out/sound-devices.txt" 2>&1
     grep -a "AVFoundation" "$out/sound-devices.txt" | cut -c1-200 | sed 's/^/sound: FFmpeg lists: /'
-    sound=$(awk '/AVFoundation audio devices/ { audio = 1; next } audio && /\] \[[0-9]+\] / { sub(/^.*\] \[[0-9]+\] /, ""); print; exit }' "$out/sound-devices.txt")
+    sound=$(awk '/AVFoundation audio devices/ { audio = 1; next } audio && /\] \[[0-9]+\] / { sub(/^.*\] \[[0-9]+\] /, ""); sub(/ +\[uid:[^]]*\] *$/, ""); print; exit }' "$out/sound-devices.txt")
     if [ -n "$sound" ]; then
         SOUND="$sound" python3 -c 'import json, os; print(json.dumps({"ShowStartScreen": False, "ShowIconPackPrompt": False, "DefaultTaskSettings": {"CaptureSettings": {"FFmpegOptions": {"AudioSource": os.environ["SOUND"]}}}}))' > "$personal/ApplicationConfig.json"
         echo "sound: recording with: $sound"

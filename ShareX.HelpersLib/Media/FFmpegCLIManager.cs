@@ -332,10 +332,11 @@ namespace ShareX.HelpersLib
 
         /// <summary>
         /// The name in a line such as "[AVFoundation indev @ 0x7f8] [0] MacBook Pro Microphone", or null for any other line.
+        /// Newer versions of FFmpeg write the device's id after the name ("[uid:...]") and open the device by its name only.
         /// </summary>
         public static string ParseAVFoundationDevice(string line)
         {
-            Match match = Regex.Match(line ?? "", @"^\[[^\]]+\] +\[\d+\] +(.+?)\s*$", RegexOptions.CultureInvariant);
+            Match match = Regex.Match(line ?? "", @"^\[[^\]]+\] +\[\d+\] +(.+?)(?:\s+\[uid:[^\]]*\])?\s*$", RegexOptions.CultureInvariant);
             return match.Success ? match.Groups[1].Value : null;
         }
 
