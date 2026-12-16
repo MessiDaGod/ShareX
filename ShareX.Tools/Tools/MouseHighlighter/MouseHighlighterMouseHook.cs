@@ -30,6 +30,7 @@ using System.Runtime.InteropServices;
 
 namespace ShareX.Tools;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class MouseHighlighterMouseHook : IDisposable
 {
     private readonly HookProc _callback;

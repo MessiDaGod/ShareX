@@ -171,6 +171,11 @@ namespace ShareX.ImageEditor.Presentation.Rendering
                 return SKBitmap.Decode(data);
             }
 
+            if (!OperatingSystem.IsWindows())
+            {
+                return null;
+            }
+
             IntPtr cursorHandle = TryLoadFallbackCursorHandle(cursorType);
 
             if (cursorHandle == IntPtr.Zero)
@@ -187,6 +192,7 @@ namespace ShareX.ImageEditor.Presentation.Rendering
             return DrawCursorToBitmap(cursorHandle, width, height);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static bool TryGetCursorSize(IntPtr cursorHandle, out int width, out int height)
         {
             width = 0;
@@ -237,6 +243,7 @@ namespace ShareX.ImageEditor.Presentation.Rendering
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static SKBitmap? DrawCursorToBitmap(IntPtr cursorHandle, int width, int height)
         {
             IntPtr memoryDc = CreateCompatibleDC(IntPtr.Zero);
@@ -335,6 +342,7 @@ namespace ShareX.ImageEditor.Presentation.Rendering
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static IntPtr TryLoadFallbackCursorHandle(CursorType cursorType)
         {
             return FallbackCursorIds.TryGetValue(cursorType, out int cursorId)
@@ -388,36 +396,46 @@ namespace ShareX.ImageEditor.Presentation.Rendering
             public uint biClrImportant;
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         private static extern IntPtr LoadCursor(IntPtr hInstance, IntPtr lpCursorName);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO piconinfo);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DrawIconEx(IntPtr hdc, int xLeft, int yTop, IntPtr hIcon, int cxWidth, int cyWidth, uint istepIfAniCur, IntPtr hbrFlickerFreeDraw, int diFlags);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern bool GdiFlush();
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern IntPtr CreateCompatibleDC(IntPtr hdc);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern IntPtr CreateDIBSection(IntPtr hdc, ref BITMAPINFO pbmi, uint usage, out IntPtr ppvBits, IntPtr hSection, uint offset);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern IntPtr SelectObject(IntPtr hdc, IntPtr hObject);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DeleteObject(IntPtr hObject);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll", SetLastError = true)]
         private static extern int GetObject(IntPtr hgdiobj, int cbBuffer, out BITMAP lpvObject);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll", SetLastError = true)]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool DeleteDC(IntPtr hdc);

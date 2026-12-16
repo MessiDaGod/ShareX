@@ -193,21 +193,26 @@ public static class WindowGeometryLog
 
     private const uint MonitorDefaultToNearest = 2;
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetWindowRect(IntPtr hWnd, out NativeRect rect);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ClientToScreen(IntPtr hWnd, ref NativePoint point);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hWnd);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out NativePoint point);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern IntPtr MonitorFromWindow(IntPtr hWnd, uint flags);
 

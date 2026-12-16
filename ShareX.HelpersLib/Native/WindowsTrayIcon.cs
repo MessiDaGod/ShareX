@@ -32,6 +32,7 @@ using System.Runtime.InteropServices;
 namespace ShareX.HelpersLib;
 
 /// <summary>Windows notification-area transport with all mouse buttons preserved.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class WindowsTrayIcon : IDisposable
 {
     private const int CallbackMessage = 0x8000 + 107;

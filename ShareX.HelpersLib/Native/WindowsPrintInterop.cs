@@ -33,6 +33,7 @@ using System.Runtime.InteropServices;
 namespace ShareX.HelpersLib;
 
 /// <summary>Transfers a rendered Skia page to a Windows printer or preview device context.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class WindowsPrintInterop
 {
     [DllImport("gdi32.dll", SetLastError = true)]

@@ -37,6 +37,7 @@ using Bitmap = SkiaSharp.SKBitmap;
 
 namespace ShareX.ScreenCaptureLib
 {
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     internal static class HDRScreenCapture
     {
         private const uint FrameAcquireTimeout = 500;

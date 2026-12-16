@@ -539,42 +539,57 @@ public sealed class WindowsMediaPlayer : NativeControlHost, IDisposable
         public fixed byte Reserved[32];
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern nint BeginPaint(nint window, out PaintStruct paint);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EndPaint(nint window, ref PaintStruct paint);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern int FillRect(nint dc, ref RawRect rectangle, nint brush);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("gdi32.dll")]
     private static extern nint GetStockObject(int objectType);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll", EntryPoint = "CreateWindowExW", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern nint CreateWindowEx(uint extendedStyle, string className, string title, uint style,
         int x, int y, int width, int height, nint parent, nint menu, nint instance, nint parameter);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool DestroyWindow(nint window);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetClientRect(nint window, out RawRect rectangle);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern nint SetCapture(nint window);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern nint GetCapture();
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool ReleaseCapture();
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool InvalidateRect(nint window, nint rectangle, [MarshalAs(UnmanagedType.Bool)] bool erase);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("comctl32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetWindowSubclass(nint window, WindowSubclass procedure, nuint id, nuint data);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("comctl32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool RemoveWindowSubclass(nint window, WindowSubclass procedure, nuint id);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("comctl32.dll")]
     private static extern nint DefSubclassProc(nint window, uint message, nuint wParam, nint lParam);
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("kernel32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SetEvent(nint handle);

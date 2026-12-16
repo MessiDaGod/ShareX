@@ -31,6 +31,7 @@ using System.Runtime.InteropServices;
 namespace ShareX.HelpersLib;
 
 // Native printer selection is separate from the Avalonia UI and Skia page rendering.
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class WindowsPrintDialog
 {
     public static bool Show(PrintDocument document) => DesktopServices.Run(() =>

@@ -155,7 +155,7 @@ namespace ShareX.ImageEditor.Presentation.Views
                 Opened += (_, _) =>
                 {
                     IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-                    if (handle == IntPtr.Zero) return;
+                    if (handle == IntPtr.Zero || !OperatingSystem.IsWindows()) return;
 
                     // COLORREF is 0x00BBGGRR.
                     int colorRef = color.R | (color.G << 8) | (color.B << 16);
@@ -166,6 +166,7 @@ namespace ShareX.ImageEditor.Presentation.Views
 
         private const int DWMWA_BORDER_COLOR = 34;
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("dwmapi.dll")]
         private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
 

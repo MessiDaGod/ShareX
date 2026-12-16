@@ -33,6 +33,7 @@ using System.Runtime.InteropServices;
 namespace ShareX.HelpersLib;
 
 /// <summary>Windows transport for native overlays; rendering is supplied by Skia.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class WindowsNativeWindow : IDisposable
 {
     private delegate IntPtr WindowProcedure(IntPtr window, uint message, IntPtr wParam, IntPtr lParam);

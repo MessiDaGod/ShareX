@@ -234,22 +234,28 @@ namespace ShareX.HelpersLib
             _ => $"Unknown ({value})"
         };
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll")]
         private static extern int GetDisplayConfigBufferSizes(uint flags, out uint pathCount, out uint modeCount);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll")]
         private static extern int QueryDisplayConfig(uint flags, ref uint pathCount,
             [Out] DisplayConfigPathInfo[] paths, ref uint modeCount, IntPtr modes, IntPtr currentTopologyId);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo", CharSet = CharSet.Unicode)]
         private static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigSourceDeviceName requestPacket);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")]
         private static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigSdrWhiteLevel requestPacket);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo", CharSet = CharSet.Unicode)]
         private static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigTargetDeviceName requestPacket);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll", EntryPoint = "DisplayConfigGetDeviceInfo")]
         private static extern int DisplayConfigGetDeviceInfo(ref DisplayConfigAdvancedColorInfo requestPacket);
 

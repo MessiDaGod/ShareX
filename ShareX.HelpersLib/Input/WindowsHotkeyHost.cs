@@ -34,6 +34,7 @@ using System.Runtime.ExceptionServices;
 namespace ShareX.HelpersLib;
 
 /// <summary>Windows global hotkeys and tray messages on Avalonia's UI thread.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public sealed class WindowsHotkeyHost : IHotkeyHost
 {
     private readonly int threadId = Environment.CurrentManagedThreadId;

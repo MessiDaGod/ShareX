@@ -146,6 +146,7 @@ internal sealed class WindowsDesktopWallpaperService : IDesktopWallpaperService
         // Windows exposes the original wallpaper file directly, so there is no conversion cache to prewarm.
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool SystemParametersInfo(int uiAction, int uiParam, StringBuilder pvParam, int fWinIni);
 }

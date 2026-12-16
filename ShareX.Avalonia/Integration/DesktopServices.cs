@@ -113,6 +113,7 @@ public static class DesktopServices
         public int Y;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out NativePoint point);

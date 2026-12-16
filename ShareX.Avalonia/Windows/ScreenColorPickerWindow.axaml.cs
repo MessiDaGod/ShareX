@@ -275,6 +275,11 @@ namespace ShareX.AvaloniaUI.Windows
 
         private void InitializeMagnifierCapture()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
             nint screenDc = GetDC(nint.Zero);
 
             if (screenDc == nint.Zero)
@@ -320,7 +325,7 @@ namespace ShareX.AvaloniaUI.Windows
 
         private unsafe bool TryUpdateMagnifier(PixelPoint center, WriteableBitmap bitmap, out Color color)
         {
-            if (_magnifierDc == nint.Zero || _magnifierDib == nint.Zero || _magnifierBits == nint.Zero)
+            if (!OperatingSystem.IsWindows() || _magnifierDc == nint.Zero || _magnifierDib == nint.Zero || _magnifierBits == nint.Zero)
             {
                 color = default;
                 return false;
@@ -368,6 +373,11 @@ namespace ShareX.AvaloniaUI.Windows
 
         private void DisposeMagnifierCapture()
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
             if (_magnifierDc != nint.Zero && _previousMagnifierObject != nint.Zero)
             {
                 SelectObject(_magnifierDc, _previousMagnifierObject);
@@ -390,6 +400,12 @@ namespace ShareX.AvaloniaUI.Windows
 
         private static bool TryGetScreenColor(PixelPoint point, out Color color)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                color = default;
+                return false;
+            }
+
             nint screenDc = GetDC(nint.Zero);
 
             if (screenDc == nint.Zero)
@@ -457,35 +473,45 @@ namespace ShareX.AvaloniaUI.Windows
             public uint Colors;
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetCursorPos(out NativePoint point);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll")]
         private static extern nint GetDC(nint windowHandle);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll")]
         private static extern int ReleaseDC(nint windowHandle, nint deviceContext);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern uint GetPixel(nint deviceContext, int x, int y);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern nint CreateCompatibleDC(nint deviceContext);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern bool DeleteDC(nint deviceContext);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern nint CreateDIBSection(nint deviceContext, ref BitmapInfo bitmapInfo,
             uint usage, out nint bits, nint section, uint offset);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern nint SelectObject(nint deviceContext, nint graphicsObject);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         private static extern bool DeleteObject(nint graphicsObject);
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("gdi32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool BitBlt(nint destinationDc, int x, int y, int width, int height,

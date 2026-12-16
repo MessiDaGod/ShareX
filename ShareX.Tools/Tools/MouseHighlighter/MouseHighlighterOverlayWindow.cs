@@ -222,6 +222,7 @@ internal sealed class MouseHighlighterOverlayWindow : IDisposable
         _window.Dispose();
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UpdateLayeredWindow(IntPtr window, IntPtr destinationDc, ref POINT destination,

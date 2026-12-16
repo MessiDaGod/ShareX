@@ -29,6 +29,7 @@ using System.Runtime.InteropServices;
 
 namespace ShareX.HelpersLib;
 
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class AuthenticodeSignatureVerifier
 {
     private static readonly Guid WinTrustActionGenericVerifyV2 = new("00AAC56B-CD44-11D0-8CC2-00C04FC295EE");

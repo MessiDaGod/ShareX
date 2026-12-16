@@ -230,6 +230,7 @@ namespace ShareX.ScreenCaptureLib
             Thread.Sleep(10);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("dwmapi.dll")]
         private static extern int DwmFlush();
 

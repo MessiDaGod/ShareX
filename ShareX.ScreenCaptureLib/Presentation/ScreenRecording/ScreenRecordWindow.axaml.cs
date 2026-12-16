@@ -1101,15 +1101,19 @@ public partial class ScreenRecordWindow : Window, IDisposable
         }
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("gdi32.dll")]
     private static extern IntPtr CreateRectRgn(int left, int top, int right, int bottom);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("gdi32.dll")]
     private static extern int CombineRgn(IntPtr destination, IntPtr source1, IntPtr source2, int combineMode);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("gdi32.dll")]
     private static extern bool DeleteObject(IntPtr handle);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern int SetWindowRgn(IntPtr windowHandle, IntPtr regionHandle, bool redraw);
 }

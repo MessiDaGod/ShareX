@@ -32,6 +32,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.Tools;
 
 /// <summary>Uses one native decoder for a sparse filmstrip, independently of the playback engine.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class NativeVideoThumbnails
 {
     public static Task<IReadOnlyList<VideoTrimmerThumbnail>> CreateAsync(string path, double duration, CancellationToken token) =>

@@ -98,11 +98,13 @@ internal static unsafe partial class RegionCaptureFixedScale
         return DefSubclassProc(hwnd, message, wParam, lParam);
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [LibraryImport("comctl32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetWindowSubclass(IntPtr hwnd,
         delegate* unmanaged[Stdcall]<IntPtr, uint, nuint, nint, nuint, nuint, nint> procedure, nuint id, nuint data);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [LibraryImport("comctl32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool RemoveWindowSubclass(IntPtr hwnd,
@@ -128,13 +130,16 @@ internal static unsafe partial class RegionCaptureFixedScale
         public uint Flags;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [LibraryImport("user32.dll")]
     private static partial IntPtr MonitorFromRect(ref Rect rect, uint flags);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [LibraryImport("user32.dll", EntryPoint = "GetMonitorInfoW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetMonitorInfo(IntPtr monitor, ref MonitorInfo info);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [LibraryImport("comctl32.dll")]
     private static partial nint DefSubclassProc(IntPtr hwnd, uint message, nuint wParam, nint lParam);
 }

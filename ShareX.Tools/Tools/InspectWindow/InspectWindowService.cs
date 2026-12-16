@@ -146,9 +146,11 @@ public static class InspectWindowService
         }
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern IntPtr WindowFromPoint(POINT point);
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     [DllImport("user32.dll")]
     private static extern IntPtr GetAncestor(IntPtr handle, uint flags);
 }

@@ -419,7 +419,7 @@ namespace ShareX.ImageEditor.Presentation.Views
         private Point? GetCursorScreenCenterInView()
         {
             TopLevel? topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null || !GetCursorPos(out NativePoint cursorPosition))
+            if (topLevel == null || !OperatingSystem.IsWindows() || !GetCursorPos(out NativePoint cursorPosition))
             {
                 return null;
             }
@@ -444,7 +444,7 @@ namespace ShareX.ImageEditor.Presentation.Views
         private Point? GetCursorScreenCenter(Visual relativeTo)
         {
             TopLevel? topLevel = TopLevel.GetTopLevel(this);
-            if (topLevel == null || !GetCursorPos(out NativePoint cursorPosition))
+            if (topLevel == null || !OperatingSystem.IsWindows() || !GetCursorPos(out NativePoint cursorPosition))
             {
                 return null;
             }
@@ -470,6 +470,7 @@ namespace ShareX.ImageEditor.Presentation.Views
             public int Y;
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         [DllImport("user32.dll")]
         [return: MarshalAs(UnmanagedType.Bool)]
         private static extern bool GetCursorPos(out NativePoint point);

@@ -33,6 +33,7 @@ using System.Runtime.InteropServices;
 namespace ShareX.HelpersLib;
 
 /// <summary>Windows capture and shell handles enter the image pipeline as Skia bitmaps.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 public static class WindowsImageInterop
 {
     [DllImport("gdi32.dll", EntryPoint = "GetObjectW", SetLastError = true)]

@@ -33,6 +33,7 @@ using System.Runtime.InteropServices;
 namespace ShareX;
 
 /// <summary>Win32 queries used only by display diagnostics. Every call tolerates missing entry points on older Windows.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal static class DisplayDiagnosticsNative
 {
     internal const int MDT_EFFECTIVE_DPI = 0;

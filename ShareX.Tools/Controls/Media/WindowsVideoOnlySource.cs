@@ -31,6 +31,7 @@ using Vortice.MediaFoundation;
 namespace ShareX.Tools;
 
 /// <summary>Exposes a native file source's video stream without constructing an audio decoder.</summary>
+[System.Runtime.Versioning.SupportedOSPlatform("windows")]
 internal sealed class WindowsVideoOnlySource : IDisposable
 {
     private readonly NativeVideoSource _source;
