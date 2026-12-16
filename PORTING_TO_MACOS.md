@@ -5,11 +5,12 @@ source tree that still builds and runs on Windows. Not a rewrite: finish the mov
 started (ShareX 22 is mostly Avalonia) and put every Windows-only call behind an interface with a
 Windows and a macOS implementation.
 
-## Status (2026-12-15)
+## Status (2026-12-16)
 
-The Mac build exists, takes screenshots and records the screen. Everything in the first table was checked on
-GitHub's Macs, an Apple silicon one and an Intel one, both macOS 15, by a script that starts the app, presses
-keys, drags the mouse and reads what came out. **Nobody has run it on a Mac with a person in front of it yet.**
+The Mac build exists, takes screenshots, records the screen and opens nearly every tool. Everything in the first
+table was checked on GitHub's Macs, an Apple silicon one and an Intel one, both macOS 15, by a script that starts
+the app, presses keys, drags the mouse, clicks buttons and reads what came out. **Nobody has run it on a Mac with a
+person in front of it yet.**
 
 ### Build and run it on a Mac
 
@@ -17,8 +18,11 @@ keys, drags the mouse and reads what came out. **Nobody has run it on a Mac with
 git pull                                  # branch my-sharex
 dotnet build ShareX.Mac.slnf -c Debug     # needs the .NET 11 SDK
 ShareX/bin/Debug/osx-arm64/ShareX         # osx-x64 on an Intel Mac
-brew install ffmpeg                       # for screen recording only
+brew install ffmpeg                       # for GIFs, sound and pausing a recording
 ```
+
+Without FFmpeg a recording is still made, by macOS's own `screencapture` tool, as a `.mov` file that cannot be
+paused. A GIF needs FFmpeg.
 
 `bash .github/scripts/macos-app.sh` makes `artifacts/macos/ShareX.app` instead: the app with its own .NET, an
 icon and a signature for that Mac, and a zip of it. Every push to `my-sharex` builds the same thing on both
@@ -43,7 +47,7 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Start, welcome window, main window, menu bar icon | reached on both |
 | Full screen, active window, display under the mouse | written, and the same size as the system's own picture |
 | Region capture | the overlay covers the menu bar and the Dock; a drag of 400 by 300 gives 401 by 301 |
-| A Retina display beside an ordinary one | desktop 4480 by 1600, the Retina display 2560 by 1600, a 400 by 300 point drag on it 801 by 601 |
+| A Retina display beside an ordinary one | desktop 4480 by 1600, the Retina display 2560 by 1600, a 400 by 300 point drag on it 801 by 601, and a recording of it 800 by 600 |
 | The second display left of the main one | the same three results (its coordinates are negative there) |
 | Hotkeys | all five registered, and pressing Control+Shift+3 took a picture |
 | A second start (`ShareX -RectangleRegion`) | hands its command to the running app and ends |
@@ -51,12 +55,20 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | The clipboard after a capture | holds the picture, read back on both |
 | Screen color picker | a click copies the color under the mouse, on both |
 | Ruler and classic ruler | open over the whole screen and measure a drag; the pictures were looked at |
-| Screen recording | a 400 by 300 drag gives a 400 by 300 video of ten seconds on both, and 800 by 600 on the Retina display. FFmpeg 9.1 from Homebrew on Apple silicon, 6.1.1 on Intel |
-| Recording as a GIF | written on Apple silicon. On Intel it came out empty; the cause is mended and not run again yet |
-| The bar and the frame of a recording | the bar sits under the area with the time, Stop and Abort, the frame around it; neither is in the recording |
-| Scrolling capture | a 300 by 500 area of a long text in TextEdit came out 301 by 5330 on Apple silicon. On Intel the failed GIF's error window was in the way |
+| Screen recording | a 400 by 300 drag gives a 400 by 300 video on both. FFmpeg 9.1 from Homebrew on Apple silicon, 6.1.1 on Intel |
+| Recording as a GIF | 301 by 201, 150 frames, ten seconds, on both |
+| Pause and Resume | paused after 5.8 seconds, resumed, two parts joined into one video of 12.6 seconds with the pause left out (Intel) |
+| Sound | the first sound input FFmpeg lists, recorded beside the screen: an H.264 video with AAC sound in two channels (Intel) |
+| The bar and the frame of a recording | the bar sits under the area with the time, Pause, Restart, Stop and Abort, the frame around it; neither is in the recording |
+| Scrolling capture | a 300 by 500 area of a long text in TextEdit came out 301 by 5109 on Apple silicon and 301 by 5097 on Intel |
 | Mouse highlighter | a held click shows its ring on both, and switching it on leaves the keyboard with the app in front |
+| The menu bar | the app menu reads About ShareX, Settings…, Services, Hide ShareX, Hide Others, Show All, Quit; About and Settings open, Quit ends the app and saves the settings |
+| Show ShareX in the Dock, off | ShareX is not in the Dock |
+| OCR | reads the text of a capture on Apple silicon. On Intel it says it is not available: ONNX Runtime has no Intel Mac build |
+| The tools | OCR, Image editor, Pin to screen, History, Image history, Color picker, QR code, Hash checker, Clipboard viewer, Video converter, Image combiner and the Video trimmer each open |
 | The packaged `ShareX.app` | builds, signs and starts on both |
+| Uploads | a capture went to a custom uploader at a server on the Mac itself, which received the PNG, and its address was on the clipboard afterwards (Intel). The first try timed out connecting and the retry went through |
+| Printing | with Print among the tasks after a capture, the capture brings up macOS's print panel; Escape closes it and the log says the printing was cancelled (Intel) |
 
 The Retina display is a virtual one the script makes for the test
 ([macos-virtual-display.m](.github/scripts/macos-virtual-display.m)). A real one may still differ.
@@ -66,23 +78,27 @@ The Retina display is a virtual one the script makes for the test
 - The notice that Screen Recording is not allowed, and the request for Accessibility that a scrolling capture
   makes. The CI Macs have both permissions.
 - Start at sign-in (a launch agent in `~/Library/LaunchAgents`).
+- Restart from the settings (Restart now, after a change that needs one): ShareX ends and a shell started for
+  the purpose opens it again.
 - Encrypted settings values. The encryption itself was tested on Windows; the file permissions were not.
 - Display diagnostics (Debug menu). It compiles and has never been opened on a Mac.
 - Clicks shown in a recording: the highlighter was checked by itself, not while recording.
 - Signing with the certificate on a Mac with a person at it, where the keychain asks for the password.
 - Toasts, the tray menu, pinned pictures and the editor on a Retina display. Their placement was moved from
   pixels to points by reasoning, not by looking.
-- Uploads, history, OCR and the image editor beyond opening. The check now opens each and keeps a picture of
-  it; those pictures have not been looked at yet.
+- The video player window (Tools), printing to a real printer, the image editor's Print button, and Abort
+  asking first when that setting is on.
 
 ### Switched off on macOS
 
-Each of these says "… is not available on macOS yet" and does nothing: video player, video trimmer (both
-are built on the Windows media player), borderless window, active window borderless and topmost, inspect
-window, printing. Checking for updates is off, because an update is a Windows installer.
+Each of these says "… is not available on macOS yet" and does nothing: borderless window, active window
+borderless and topmost, inspect window. Checking for updates is off, because an update is a Windows installer,
+and so is Restart as administrator. The settings for what a click on the tray icon does are not shown: macOS
+opens the menu bar icon's menu on a click and does not tell the app.
 
-A recording on macOS has no sound, cannot be paused, has no options bar before it starts, and covers one
-display: an area that lies over two is cut down to the display most of it is on.
+A recording covers one display: an area that lies over two is cut down to the display most of it is on. The
+Mac's own sound is not an input macOS offers; it takes a loopback driver such as BlackHole, which then shows up
+as a sound input in Task settings, Screen recorder, Screen recording options.
 
 ### Where the port went another way than the plan below
 
@@ -104,7 +120,14 @@ display: an area that lies over two is cut down to the display most of it is on.
   ([MacOSScreenRecordManager.cs](ShareX/MacOSScreenRecordManager.cs)). FFmpeg records the whole display and
   cuts the area out with a filter written against the size of the frame, so it holds whether FFmpeg hands
   frames over in pixels or in points. FFmpeg is looked for beside ShareX, then where Homebrew and MacPorts
-  put it.
+  put it. A pause ends FFmpeg and Resume starts it again into a file of its own; the files are joined at the
+  end. Without FFmpeg, `screencapture -v` records instead
+  ([MacOSScreenVideo.cs](ShareX.HelpersLib/Native/MacOS/MacOSScreenVideo.cs)).
+- **The video player and trimmer play through AVFoundation**, an AVPlayer in a native view
+  ([MacOSMediaPlayer.cs](ShareX.Tools/Controls/Media/MacOSMediaPlayer.cs)); the trimmer's thumbnails come from
+  FFmpeg. On Windows both still use the Windows media player.
+- **Printing goes through macOS's print panel** ([MacOSPrinting.cs](ShareX.HelpersLib/Native/MacOS/MacOSPrinting.cs)),
+  the picture fitted to the page. "Print at once, without the macOS print panel" in the settings skips it.
 - **ShareX counts in pixels on macOS, as it does on Windows; macOS places windows in points.**
   [ScreenPixels.cs](ShareX.HelpersLib/Helpers/ScreenPixels.cs) is the one place that converts. A window
   belongs to one display on macOS, so region capture always opens on the display under the mouse.
@@ -129,18 +152,22 @@ display: an area that lies over two is cut down to the display most of it is on.
 3. The hotkeys while another app is in front.
 4. Copy a capture and paste it into another app.
 5. Start at sign-in, the menu bar icon's menu, a toast's place on the screen.
-6. Record a region (Control+Shift+5, after `brew install ffmpeg`): is the video sharp, is the bar where you
-   expect it, and does Stop end it?
+6. Record a region (Control+Shift+5): is the video sharp, is the bar where you expect it, and do Pause,
+   Restart and Stop do what they say? For sound, pick the microphone in Task settings, Screen recorder,
+   Screen recording options.
 7. A scrolling capture of a long page in Safari. macOS asks for Accessibility the first time.
-8. If anything sits in the wrong place: Debug, Display diagnostics, and copy what it says.
+8. Open a recording in the video trimmer (Tools) and in the video player, play it, trim it.
+9. Print a capture (Print among the tasks after a capture, or the editor's Print button).
+10. If anything sits in the wrong place: Debug, Display diagnostics, and copy what it says.
 
 ### Next
 
-1. Sound in a recording. A microphone comes through `avfoundation`; the Mac's own sound needs a loopback
-   driver such as BlackHole.
-2. The video player and the video trimmer, which are built on the Windows media player.
-3. An accessory app with no Dock icon (`LSUIElement`), as an option.
-4. Pause in a recording, and the options bar before one.
+1. A recording over two displays: FFmpeg takes one display per input, so it would mean two inputs side by side.
+2. `ShareX -OpenMainWindow` from a Terminal shows the window behind the app in front: macOS 15 lets an app
+   come forward only when the one in front gives way.
+3. The inspect window, which reads other apps' windows through Windows calls.
+4. The setup bar Windows shows before a recording (sound, microphone, camera), which is built on the Windows
+   recorder.
 
 ## Where the code stood before the port (measured 2026-12-15, branch `my-sharex`, ShareX 22.5.0)
 
