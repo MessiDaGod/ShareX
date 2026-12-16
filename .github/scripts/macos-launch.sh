@@ -3,7 +3,7 @@
 #   first-run    a first run, which has to reach the welcome window
 #   main-window  the welcome window switched off, which has to reach the main window
 #   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture.
-#                A hotkey is pressed as well, and what it did is reported
+#                A hotkey is pressed and a region is dragged as well, and what each did is reported
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
 set -u
 
@@ -43,7 +43,7 @@ size_of() {
 
 # Runs while the app started with -PrintScreen is up
 check_capture() {
-    local dir="$1" first reference second
+    local dir="$1" first reference second before region newest
 
     if wait_for_shots 1 60; then
         first=$(find "$shots" -name '*.png' | head -1)
@@ -89,6 +89,25 @@ check_capture() {
     else
         echo "capture: could not press keys here: $(cat "$dir/keys.txt")"
     fi
+
+    # Region capture: a second start opens the overlay, and a drag across it gives a picture of that part
+    before=$(count_shots)
+    "$app" -RectangleRegion > "$dir/region-stdout.txt" 2> "$dir/region-stderr.txt" &
+    region=$!
+    sleep 10
+    screencapture -x "$dir/region-open.png"
+    swift "$(dirname "$0")/macos-drag.swift" 200 200 600 500 > "$dir/drag.txt" 2>&1
+    echo "capture: drag: $(tr '\n' ' ' < "$dir/drag.txt")"
+    if wait_for_shots $((before + 1)) 30; then
+        newest=$(find "$shots" -name '*.png' -newer "$dir/region-open.png" | head -1)
+        echo "capture: region picture is $(size_of "$newest")for a drag of 400 by 300"
+    else
+        echo "capture: the drag gave no region picture (not counted as a failure yet)"
+        screencapture -x "$dir/region-after.png"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+    kill -0 "$region" 2>/dev/null && kill -9 "$region" 2>/dev/null
+    wait "$region" 2>/dev/null
 
     find "$shots" -name '*.png' | while read -r file; do
         echo "capture: $(basename "$file") is $(size_of "$file")"
