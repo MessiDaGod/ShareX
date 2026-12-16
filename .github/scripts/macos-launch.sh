@@ -176,6 +176,51 @@ check_pause() {
     ls "$shots"/*/*-part*.mp4 2>/dev/null | sed "s/^/$label: pause: a part was left behind: /"
 }
 
+# check_restart <folder> <label>
+# Records for about six seconds, presses Restart on the recording bar through its accessibility name, records about five
+# more and stops: the video should hold only the five. Fails nothing yet.
+check_restart() {
+    local dir="$1" label="$2" video="" button
+
+    if ! command -v ffmpeg > /dev/null; then
+        echo "$label: no FFmpeg here, so Restart was not tried"
+        return
+    fi
+
+    touch "$dir/restart-mark"
+    sleep 1
+    hand_over "$dir" -ScreenRecorder
+    sleep 8
+    swift "$here/macos-drag.swift" 200 200 600 500 > "$dir/restart-drag.txt" 2>&1
+    sleep 6
+    button='tell application "System Events" to tell (first process whose name is "ShareX") to click (first UI element of entire contents of window "ShareX - Screen recording" whose name is "Restart" or description is "Restart")'
+    if osascript -e 'with timeout of 40 seconds' -e "$button" -e 'end timeout' >> "$dir/keys.txt" 2>&1; then
+        echo "$label: restart: Restart was pressed"
+    else
+        echo "$label: restart: no Restart button was found: $(tail -n 1 "$dir/keys.txt" | cut -c1-200)"
+    fi
+    sleep 7
+    screencapture -x "$dir/restart-after.png"
+    hand_over "$dir" -StopScreenRecording
+
+    for _ in $(seq 1 60); do
+        video=$(find "$shots" -name '*.mp4' -newer "$dir/restart-mark" 2>/dev/null | grep -v -E -- '-part[0-9]+\.mp4$|-joined\.mp4$' | head -1)
+        if [ -n "$video" ] && ! pgrep -x ffmpeg > /dev/null; then
+            break
+        fi
+        sleep 1
+    done
+
+    grep -hs "Screen recording restarted" "$personal"/Logs/*.txt | tail -1 | sed "s/^/$label: restart: /"
+    if [ -n "$video" ]; then
+        sleep 2
+        echo "$label: restart: wrote $(basename "$video"): width, height, frames, seconds: $(ffprobe -v error -select_streams v:0 -count_frames -show_entries stream=width,height,nb_read_frames,duration -of csv=p=0 "$video" 2>&1 | tr '\n' ' ')for about 5 seconds after a restart at 6"
+    else
+        echo "$label: restart: no file was written"
+        osascript -e 'tell application "System Events" to key code 53' 2>> "$dir/keys.txt"
+    fi
+}
+
 # Opens a long text in TextEdit, starts a scrolling capture, drags an area inside the text and says how tall the picture
 # came out. The area is 300 by 500, so anything taller was joined from more than one picture. Fails nothing yet.
 check_scrolling() {
@@ -301,15 +346,15 @@ check_trimmer() {
     screencapture -x "$dir/tool-VideoTrimmer.png"
     echo "$label: trimmer: windows: $(window_names)"
 
-    find_button='tell application "System Events" to tell (first process whose name is "ShareX") to get (first UI element of entire contents of window 1 whose description is "%s")'
+    find_button='tell application "System Events" to tell (first process whose name is "ShareX") to %s (first UI element of entire contents of window 1 whose name is "%s" or description is "%s")'
     osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "ShareX") to true' 2>> "$dir/keys.txt"
     sleep 1
     # shellcheck disable=SC2059
-    if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" Play)" -e 'click result' -e 'end timeout' >> "$dir/keys.txt" 2>&1; then
+    if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" click Play Play)" -e 'end timeout' >> "$dir/keys.txt" 2>&1; then
         sleep 3
         screencapture -x "$dir/tool-VideoTrimmer-playing.png"
         # shellcheck disable=SC2059
-        if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" Pause)" -e 'end timeout' > /dev/null 2>> "$dir/keys.txt"; then
+        if osascript -e 'with timeout of 40 seconds' -e "$(printf "$find_button" get Pause Pause)" -e 'end timeout' > /dev/null 2>> "$dir/keys.txt"; then
             echo "$label: trimmer: Play was pressed and the button now reads Pause: the video plays"
         else
             echo "$label: trimmer: Play was pressed but no Pause button came: see tool-VideoTrimmer-playing.png"
@@ -547,6 +592,7 @@ check_capture() {
     check_recording "$dir" capture ScreenRecorder 200 200 600 500 "400 by 300"
     check_recording "$dir" capture ScreenRecorderGIF 200 200 500 400 "300 by 200"
     check_pause "$dir" capture
+    check_restart "$dir" capture
 
     check_scrolling "$dir" capture
 

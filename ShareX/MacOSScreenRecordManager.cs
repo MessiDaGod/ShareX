@@ -41,8 +41,8 @@ namespace ShareX
     /// <summary>
     /// Screen recording on macOS. FFmpeg records the display the area is on and cuts the area out of it. A pause ends
     /// FFmpeg, Resume starts it again into a file of its own, and the files are joined when the recording ends, as on
-    /// Windows. What ScreenRecordManager does on Windows and this does not yet: restart, the options bar before a
-    /// recording, and recording without FFmpeg.
+    /// Windows. Restart throws the parts away and starts again. What ScreenRecordManager does on Windows and this does
+    /// not yet: the options bar before a recording, and recording without FFmpeg.
     /// </summary>
     [System.Runtime.Versioning.SupportedOSPlatform("macos")]
     public static class MacOSScreenRecordManager
@@ -54,6 +54,7 @@ namespace ShareX
         private static volatile bool stopRequested;
         private static volatile bool abortRequested;
         private static volatile bool pauseRequested;
+        private static volatile bool restartRequested;
 
         // FFmpeg is recording a part of the recording; and the recording is paused between two parts
         private static volatile bool capturing;
@@ -112,6 +113,30 @@ namespace ShareX
             else if (capturing && !pauseRequested)
             {
                 pauseRequested = true;
+                screenRecorder?.StopRecording();
+            }
+        }
+
+        /// <summary>
+        /// Throws away what has been recorded and starts again, as Windows' Restart does. Before FFmpeg has started there
+        /// is nothing to throw away, and the second pass cannot be restarted.
+        /// </summary>
+        public static void RestartRecording()
+        {
+            if (!IsRecording || recorded || stopRequested || restartRequested)
+            {
+                return;
+            }
+
+            if (paused)
+            {
+                restartRequested = true;
+                paused = false;
+                stopSignal.Set();
+            }
+            else if (capturing)
+            {
+                restartRequested = true;
                 screenRecorder?.StopRecording();
             }
         }
@@ -204,6 +229,7 @@ namespace ShareX
             stopRequested = false;
             abortRequested = false;
             pauseRequested = false;
+            restartRequested = false;
             capturing = false;
             paused = false;
             recorded = false;
@@ -215,6 +241,7 @@ namespace ShareX
 
             MacOSScreenRecordBar bar = new MacOSScreenRecordBar(area);
             bar.PauseRequested += PauseResumeRecording;
+            bar.RestartRequested += RestartRecording;
             bar.StopRequested += StopRecording;
             bar.AbortRequested += AbortRecording;
             bar.Show();
@@ -345,8 +372,8 @@ namespace ShareX
                         bar.ShowRecording();
                         frame.SetColor(Avalonia.Media.Colors.Red);
 
-                        // Asked to stop or to pause while FFmpeg was still starting, when there was nothing yet to tell
-                        if (stopRequested || pauseRequested)
+                        // Asked to stop, pause or restart while FFmpeg was still starting, when there was nothing yet to tell
+                        if (stopRequested || pauseRequested || restartRequested)
                         {
                             part.StopRecording();
                         }
@@ -374,28 +401,63 @@ namespace ShareX
                     bool pause = pauseRequested;
                     pauseRequested = false;
 
-                    // FFmpeg ended by itself: the fixed length was reached, or it failed
-                    if (!pause || stopRequested || abortRequested || (duration > 0 && recordedTime.Elapsed.TotalSeconds >= duration - 0.1))
+                    if (!restartRequested)
+                    {
+                        // FFmpeg ended by itself: the fixed length was reached, or it failed
+                        if (!pause || stopRequested || abortRequested || (duration > 0 && recordedTime.Elapsed.TotalSeconds >= duration - 0.1))
+                        {
+                            break;
+                        }
+
+                        stopSignal.Reset();
+                        paused = true;
+                        bar.ShowPaused();
+                        frame.SetColor(Avalonia.Media.Colors.Goldenrod);
+                        DebugHelper.WriteLine($"Screen recording paused after {recordedTime.Elapsed.TotalSeconds:0.0} seconds.");
+
+                        while (paused && !stopRequested)
+                        {
+                            stopSignal.Wait(500);
+                        }
+
+                        paused = false;
+
+                        // Restart, pressed while paused, goes on below
+                        if (!restartRequested)
+                        {
+                            if (!stopRequested)
+                            {
+                                DebugHelper.WriteLine("Screen recording resumed.");
+                            }
+
+                            continue;
+                        }
+                    }
+
+                    restartRequested = false;
+
+                    if (stopRequested || abortRequested)
                     {
                         break;
                     }
 
-                    stopSignal.Reset();
-                    paused = true;
-                    bar.ShowPaused();
-                    frame.SetColor(Avalonia.Media.Colors.Goldenrod);
-                    DebugHelper.WriteLine($"Screen recording paused after {recordedTime.Elapsed.TotalSeconds:0.0} seconds.");
-
-                    while (paused && !stopRequested)
+                    // Everything recorded so far is thrown away, and the recording starts again as it first did
+                    foreach (string recordedPart in parts)
                     {
-                        stopSignal.Wait(500);
+                        FileHelpers.DeleteFile(recordedPart);
                     }
 
-                    paused = false;
+                    parts.Clear();
+                    recordedTime.Reset();
+                    bar.ShowRestarting();
+                    frame.SetColor(Avalonia.Media.Colors.Goldenrod);
+                    DebugHelper.WriteLine("Screen recording restarted.");
 
-                    if (!stopRequested)
+                    if (delay > 0)
                     {
-                        DebugHelper.WriteLine("Screen recording resumed.");
+                        stopSignal.Reset();
+                        bar.ShowCountdown(delay);
+                        stopSignal.Wait(delay);
                     }
                 }
             }
