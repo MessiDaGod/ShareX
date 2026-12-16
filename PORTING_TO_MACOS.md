@@ -59,6 +59,7 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Recording as a GIF | 301 by 201, 150 frames, ten seconds, on both |
 | Recording without FFmpeg | with FFmpeg's path set to one that is not there, `screencapture` recorded a 400 by 300 `.mov` of 8.6 seconds and finished it when Stop was pressed (Intel) |
 | Pause and Resume | paused after 5.8 seconds, resumed, two parts joined into one video of 12.6 seconds with the pause left out (Intel) |
+| Restart in a recording | Restart pressed on the bar about six seconds in: the video holds only what came after, 6.6 seconds (Intel) |
 | Sound | the first sound input FFmpeg lists, recorded beside the screen: an H.264 video with AAC sound in two channels (Intel) |
 | The bar and the frame of a recording | the bar sits under the area with the time, Pause, Restart, Stop and Abort, the frame around it; neither is in the recording |
 | Scrolling capture | a 300 by 500 area of a long text in TextEdit came out 301 by 5109 on Apple silicon and 301 by 5097 on Intel |
@@ -67,6 +68,8 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Show ShareX in the Dock, off | ShareX is not in the Dock |
 | OCR | reads the text of a capture on Apple silicon. On Intel it says it is not available: ONNX Runtime has no Intel Mac build |
 | The tools | OCR, Image editor, Pin to screen, History, Image history, Color picker, QR code, Hash checker, Clipboard viewer, Video converter, Image combiner and the Video trimmer each open |
+| Video trimmer | opens a recording, and its Play button plays it: the time runs and the log says AVFoundation started (Intel) |
+| Open ShareX when you sign in to this Mac | ticking it in the settings writes the launch agent (ShareX with `-silent`), unticking it takes it away (Intel) |
 | The packaged `ShareX.app` | builds, signs and starts on both |
 | Uploads | a capture went to a custom uploader at a server on the Mac itself, which received the PNG, and its address was on the clipboard afterwards (Intel). The first try timed out connecting and the retry went through |
 | Printing | with Print among the tasks after a capture, the capture brings up macOS's print panel; Escape closes it and the log says the printing was cancelled (Intel) |
@@ -78,7 +81,7 @@ The Retina display is a virtual one the script makes for the test
 
 - The notice that Screen Recording is not allowed, and the request for Accessibility that a scrolling capture
   makes. The CI Macs have both permissions.
-- Start at sign-in (a launch agent in `~/Library/LaunchAgents`).
+- ShareX actually starting at sign-in from its launch agent: no CI Mac signs in again.
 - Restart from the settings (Restart now, after a change that needs one): ShareX ends and a shell started for
   the purpose opens it again.
 - Encrypted settings values. The encryption itself was tested on Windows; the file permissions were not.
