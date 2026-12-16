@@ -46,6 +46,8 @@ internal static class MacOSApplicationIntegration
 
     internal static void Attach()
     {
+        MacOSWindows.ApplyApplicationIcon();
+
         AvaloniaBootstrapper.AboutRequested += () => Open(MainFormCommand.About);
         AvaloniaBootstrapper.SettingsRequested += () => Open(MainFormCommand.ApplicationSettings);
 

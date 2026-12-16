@@ -28,6 +28,7 @@ using Avalonia.Controls;
 using Avalonia.Platform;
 using Avalonia.Threading;
 using System;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 
@@ -69,6 +70,19 @@ namespace ShareX.HelpersLib
         // An NSPoint is two doubles, and is passed as two doubles are
         [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
         private static extern void SendPoint(IntPtr receiver, IntPtr selector, double x, double y);
+
+        [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
+        private static extern IntPtr SendPointerForPointer(IntPtr receiver, IntPtr selector, IntPtr value);
+
+        [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
+        private static extern IntPtr SendBytesForPointer(IntPtr receiver, IntPtr selector, byte[] bytes, nuint length);
+
+        [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
+        private static extern IntPtr SendTextForPointer(IntPtr receiver, IntPtr selector, [MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+
+        [DllImport(ObjectiveC, EntryPoint = "objc_msgSend")]
+        [return: MarshalAs(UnmanagedType.I1)]
+        private static extern bool SendTwoPointersAndUnsigned(IntPtr receiver, IntPtr selector, IntPtr first, IntPtr second, nuint value);
 
         /// <summary>The NSWindow behind an Avalonia window, or zero before it has one.</summary>
         public static IntPtr GetNativeWindow(Window window)
@@ -158,6 +172,58 @@ namespace ShareX.HelpersLib
             catch (Exception e)
             {
                 DebugHelper.WriteException(e, "Could not let the mouse through the window.");
+            }
+        }
+
+        /// <summary>
+        /// Gives ShareX its logo when it was started as a bare program, as a Debug build is, rather than from ShareX.app:
+        /// in the Dock, and on the program file, which is what Login Items and Finder show. Inside ShareX.app the bundle's
+        /// icon is used and nothing is changed.
+        /// </summary>
+        public static void ApplyApplicationIcon()
+        {
+            string programPath = Environment.ProcessPath;
+
+            if (string.IsNullOrEmpty(programPath) || programPath.Contains(".app/Contents/MacOS/", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            try
+            {
+                byte[] logo = Properties.Resources.ShareX_Logo;
+                IntPtr data = SendBytesForPointer(GetClass("NSData"), GetSelector("dataWithBytes:length:"), logo, (nuint)logo.Length);
+                IntPtr image = SendPointerForPointer(SendForPointer(GetClass("NSImage"), GetSelector("alloc")), GetSelector("initWithData:"), data);
+
+                if (image == IntPtr.Zero)
+                {
+                    return;
+                }
+
+                IntPtr application = SendForPointer(GetClass("NSApplication"), GetSelector("sharedApplication"));
+
+                if (application != IntPtr.Zero)
+                {
+                    SendPointerForPointer(application, GetSelector("setApplicationIconImage:"), image);
+                }
+
+                // Only ShareX's own program, not the dotnet host when ShareX.dll is started through it
+                if (string.Equals(Path.GetDirectoryName(programPath), Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.Ordinal))
+                {
+                    IntPtr workspace = SendForPointer(GetClass("NSWorkspace"), GetSelector("sharedWorkspace"));
+                    IntPtr path = SendTextForPointer(GetClass("NSString"), GetSelector("stringWithUTF8String:"), programPath);
+
+                    if (!SendTwoPointersAndUnsigned(workspace, GetSelector("setIcon:forFile:options:"), image, path, 0))
+                    {
+                        DebugHelper.WriteLine("Could not put the ShareX logo on " + programPath);
+                    }
+                }
+
+                SendForPointer(image, GetSelector("release"));
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e, "Could not set the ShareX icon.");
             }
         }
 
