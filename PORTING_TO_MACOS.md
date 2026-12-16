@@ -163,7 +163,9 @@ as a sound input in Task settings, Screen recorder, Screen recording options.
 
 ### Next
 
-1. A recording over two displays: FFmpeg takes one display per input, so it would mean two inputs side by side.
+1. A recording over two displays. Region capture opens on one display at a time, so only an active window or a
+   custom region that lies over two would need it: FFmpeg takes one display per input, so it means two inputs
+   laid side by side.
 2. `ShareX -OpenMainWindow` from a Terminal shows the window behind the app in front: macOS 15 lets an app
    come forward only when the one in front gives way.
 3. The inspect window, which reads other apps' windows through Windows calls.
