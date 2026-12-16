@@ -5,7 +5,109 @@ source tree that still builds and runs on Windows. Not a rewrite: finish the mov
 started (ShareX 22 is mostly Avalonia) and put every Windows-only call behind an interface with a
 Windows and a macOS implementation.
 
-## Where the code stands (measured 2026-12-15, branch `my-sharex`, ShareX 22.5.0)
+## Status (2026-12-15)
+
+The Mac build exists and takes screenshots. Everything in the first table was checked on GitHub's Macs, an
+Apple silicon one and an Intel one, both macOS 15, by a script that starts the app, presses keys, drags the
+mouse and reads what came out. **Nobody has run it on a Mac with a person in front of it yet.**
+
+### Build and run it on a Mac
+
+```
+git pull                                  # branch my-sharex
+dotnet build ShareX.Mac.slnf -c Debug     # needs the .NET 11 SDK
+ShareX/bin/Debug/osx-arm64/ShareX         # osx-x64 on an Intel Mac
+```
+
+`bash .github/scripts/macos-app.sh` makes `artifacts/macos/ShareX.app` instead: the app with its own .NET, an
+icon and a signature for that Mac, and a zip of it. Every push to `my-sharex` builds the same thing on both
+Macs (Actions, "Build ShareX (macOS)") and keeps the zip as the artifact `ShareX-app-macos-latest` (Apple
+silicon) or `ShareX-app-macos-15-intel`. macOS refuses a downloaded copy the first time, because the
+signature has no certificate behind it: allow it under Privacy & Security in System Settings, or run
+`xattr -dr com.apple.quarantine ShareX.app`. A copy built on the Mac itself is not refused.
+
+From Windows, `dotnet build ShareX.Mac.slnf -c Debug -p:ShareXTargetOS=macos` compiles the Mac build. That
+is how a change is checked before it is pushed; it proves nothing about how the app runs.
+
+### Checked on the CI Macs
+
+| What | Result |
+| --- | --- |
+| Start, welcome window, main window, menu bar icon | reached on both |
+| Full screen, active window, display under the mouse | written, and the same size as the system's own picture |
+| Region capture | the overlay covers the menu bar and the Dock; a drag of 400 by 300 gives 401 by 301 |
+| A Retina display beside an ordinary one | desktop 4480 by 1600, the Retina display 2560 by 1600, a 400 by 300 point drag on it 801 by 601 |
+| The second display left of the main one | the same three results (its coordinates are negative there) |
+| Hotkeys | all five registered, and pressing Control+Shift+3 took a picture |
+| A second start (`ShareX -RectangleRegion`) | hands its command to the running app and ends |
+| Pictures | saved under `~/Pictures/ShareX/<year>-<month>` |
+| The packaged `ShareX.app` | builds, signs and starts on both |
+
+The Retina display is a virtual one the script makes for the test
+([macos-virtual-display.m](.github/scripts/macos-virtual-display.m)). A real one may still differ.
+
+### Written, and not checked anywhere
+
+- The notice that Screen Recording is not allowed (the CI Macs have the permission).
+- Start at sign-in (a launch agent in `~/Library/LaunchAgents`).
+- The screen color picker, which is the system's magnifier on macOS.
+- Encrypted settings values. The encryption itself was tested on Windows; the file permissions were not.
+- What is on the clipboard after a capture: the log says it was copied, and nothing read it back.
+- Toasts, the tray menu, pinned pictures and the editor on a Retina display. Their placement was moved from
+  pixels to points by reasoning, not by looking.
+- Uploads, history, OCR and the image editor beyond opening.
+
+### Switched off on macOS
+
+Each of these says "… is not available on macOS yet" and does nothing: screen recording (video and GIF),
+scrolling capture, ruler and classic ruler, mouse highlighter, video player, video trimmer, borderless
+window, active window borderless and topmost, inspect window, printing. The display report window says the
+same. Checking for updates is off, because an update is a Windows installer.
+
+### Where the port went another way than the plan below
+
+- **No `ShareX.Platform*` projects.** The Mac code sits in the projects that already exist. Moving upstream's
+  files into new projects would make every rebase onto upstream a conflict. The seams are instead:
+  - `Name.Windows.cs` and `Name.MacOS.cs`: [Directory.build.targets](Directory.build.targets) compiles one
+    of the two. `obj/macos` keeps a Mac build and a Windows build of one checkout apart.
+  - Mac classes that both builds compile and only the Mac calls, in
+    [ShareX.HelpersLib/Native/MacOS](ShareX.HelpersLib/Native/MacOS).
+  - `[SupportedOSPlatform("windows")]` on every class that is Windows only, and `OperatingSystem.IsWindows()`
+    around each call to one. In the Mac build the analyzer's CA1416 is an error, so a Windows call that the
+    Mac could reach stops the build. It started at 447 and is at 0.
+- **`System.Drawing` was not removed.** Capture works in Skia. What is left of `System.Drawing` is behind
+  the same Windows guards.
+- **Capture runs `/usr/sbin/screencapture`**, not ScreenCaptureKit: there is no Swift library to build and
+  sign. Displays, windows and the mouse come from CoreGraphics
+  ([MacOSDesktop.cs](ShareX.HelpersLib/Native/MacOS/MacOSDesktop.cs)).
+- **ShareX counts in pixels on macOS, as it does on Windows; macOS places windows in points.**
+  [ScreenPixels.cs](ShareX.HelpersLib/Helpers/ScreenPixels.cs) is the one place that converts. A window
+  belongs to one display on macOS, so region capture always opens on the display under the mouse.
+- **Default hotkeys are Control+Shift+2 to 6**: 4 region, 3 full screen, 2 active window, 5 recording, 6 GIF.
+  macOS keeps Command+Shift+3, 4 and 5 for itself.
+- **Secrets are not in the Keychain.** It asks for the login password after every rebuild of an app with no
+  certificate. Passwords and tokens in the settings are encrypted with a key in
+  `~/Library/Application Support/ShareX.Keys/settings.key`, which only the user can read. Settings are in
+  `~/Library/Application Support/ShareX`.
+
+### To check on your own Mac
+
+1. The first capture asks for Screen Recording. Allow it in System Settings, quit ShareX and start it again.
+   Until then a picture shows the desktop without other apps' windows, and ShareX should say so once.
+2. Region capture on the built-in Retina display and on an external monitor: does the picture line up with
+   what was dragged, at the notch and at the edges?
+3. The hotkeys while another app is in front.
+4. Copy a capture and paste it into another app.
+5. Start at sign-in, the menu bar icon's menu, a toast's place on the screen.
+
+### Next
+
+1. Screen recording through FFmpeg's `avfoundation` input (Phase 5 below). It is the largest thing missing.
+2. The rulers and scrolling capture, which need the overlay work region capture already got.
+3. An accessory app with no Dock icon (`LSUIElement`), as an option.
+4. A stable signature, so a rebuilt app keeps its Screen Recording permission.
+
+## Where the code stood before the port (measured 2026-12-15, branch `my-sharex`, ShareX 22.5.0)
 
 The UI is already Avalonia (130+ `.axaml` files). What keeps it on Windows is underneath the UI:
 
@@ -149,5 +251,7 @@ Hide their settings on macOS rather than leaving dead switches.
 - ScreenCaptureKit needs macOS 14 for single screenshots; decide the minimum macOS version (14 recommended).
 
 ## Prompt to start a session
-> Read `PORTING_TO_MACOS.md` in the ShareX repo and do Phase 0 on the `my-sharex` branch. Keep the
-> Windows build working, commit each step, and stop at the end of the phase with what is left.
+> Read `PORTING_TO_MACOS.md` in the ShareX repo and carry on from "Next" in its Status section, on the
+> `my-sharex` branch. Keep the Windows build at no warnings, keep the Mac build compiling
+> (`-p:ShareXTargetOS=macos`), commit each step, push to `origin my-sharex` and read what the two Macs in
+> Actions made of it. Update the Status section with what was measured.
