@@ -271,6 +271,22 @@ namespace ShareX.HelpersLib
             return GetWindow(handle)?.Pixels ?? Rectangle.Empty;
         }
 
+        /// <summary>The frontmost window with this title, or failing that one whose title or application name contains it.</summary>
+        public static IntPtr SearchWindow(string windowTitle)
+        {
+            if (string.IsNullOrEmpty(windowTitle))
+            {
+                return IntPtr.Zero;
+            }
+
+            MacOSWindow[] windows = GetWindows();
+            MacOSWindow window = windows.FirstOrDefault(x => x.Title.Equals(windowTitle, StringComparison.OrdinalIgnoreCase)) ??
+                windows.FirstOrDefault(x => x.Title.Contains(windowTitle, StringComparison.OrdinalIgnoreCase)) ??
+                windows.FirstOrDefault(x => x.OwnerName.Contains(windowTitle, StringComparison.OrdinalIgnoreCase));
+
+            return window == null ? IntPtr.Zero : (IntPtr)window.ID;
+        }
+
         public static string GetWindowTitle(IntPtr handle)
         {
             return GetWindow(handle)?.Title ?? "";

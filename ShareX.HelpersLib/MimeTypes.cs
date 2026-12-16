@@ -67,7 +67,7 @@ namespace ShareX.HelpersLib
                         return mimeType;
                     }
 
-                    mimeType = RegistryHelpers.GetValueString(extension, "Content Type", RegistryHive.ClassesRoot);
+                    mimeType = OperatingSystem.IsWindows() ? RegistryHelpers.GetValueString(extension, "Content Type", RegistryHive.ClassesRoot) : null;
 
                     if (!string.IsNullOrEmpty(mimeType))
                     {

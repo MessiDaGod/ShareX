@@ -132,7 +132,8 @@ public partial class DownloaderWindow : Window
 
     public void Install()
     {
-        if (Status != DownloaderWindowStatus.DownloadCompleted) return;
+        // The download is a Windows installer.
+        if (Status != DownloaderWindowStatus.DownloadCompleted || !OperatingSystem.IsWindows()) return;
 
         if (VerifyInstallerSignature && !AuthenticodeSignatureVerifier.IsTrusted(DownloadLocation))
         {

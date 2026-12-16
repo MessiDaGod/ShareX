@@ -246,7 +246,7 @@ namespace ShareX.HelpersLib
 
         public static void DisposeHandle(this Icon icon)
         {
-            if (icon.Handle != IntPtr.Zero)
+            if (OperatingSystem.IsWindows() && icon.Handle != IntPtr.Zero)
             {
                 NativeMethods.DestroyIcon(icon.Handle);
             }

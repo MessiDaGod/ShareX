@@ -222,6 +222,19 @@ namespace ShareX
 
         public static List<HotkeySettings> GetDefaultHotkeyList()
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                // A Mac keyboard has no Print Screen key. These sit beside the system's own Command + Shift + 3, 4 and 5.
+                return new List<HotkeySettings>
+                {
+                    new HotkeySettings(HotkeyType.RectangleRegion, InputKey.Control | InputKey.Shift | InputKey.D4),
+                    new HotkeySettings(HotkeyType.PrintScreen, InputKey.Control | InputKey.Shift | InputKey.D3),
+                    new HotkeySettings(HotkeyType.ActiveWindow, InputKey.Control | InputKey.Shift | InputKey.D2),
+                    new HotkeySettings(HotkeyType.ScreenRecorder, InputKey.Control | InputKey.Shift | InputKey.D5),
+                    new HotkeySettings(HotkeyType.ScreenRecorderGIF, InputKey.Control | InputKey.Shift | InputKey.D6)
+                };
+            }
+
             return new List<HotkeySettings>
             {
                 new HotkeySettings(HotkeyType.RectangleRegion, InputKey.Control | InputKey.PrintScreen),

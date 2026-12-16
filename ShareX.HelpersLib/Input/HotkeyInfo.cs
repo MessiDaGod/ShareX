@@ -24,6 +24,7 @@
 #endregion License Information (GPL v3)
 
 using Newtonsoft.Json;
+using System;
 using System.Text;
 
 namespace ShareX.HelpersLib
@@ -100,12 +101,12 @@ namespace ShareX.HelpersLib
 
             if (Alt)
             {
-                text += Localization.Strings.HotkeyInfo_Alt + " + ";
+                text += (OperatingSystem.IsMacOS() ? "Option" : Localization.Strings.HotkeyInfo_Alt) + " + ";
             }
 
             if (Win)
             {
-                text += Localization.Strings.HotkeyInfo_Win + " + ";
+                text += (OperatingSystem.IsMacOS() ? "Command" : Localization.Strings.HotkeyInfo_Win) + " + ";
             }
 
             if (IsOnlyModifiers)

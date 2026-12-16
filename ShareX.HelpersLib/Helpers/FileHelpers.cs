@@ -334,7 +334,17 @@ namespace ShareX.HelpersLib
             {
                 try
                 {
-                    NativeMethods.OpenFolderAndSelectFile(filePath);
+                    if (OperatingSystem.IsWindows())
+                    {
+                        NativeMethods.OpenFolderAndSelectFile(filePath);
+                    }
+                    else
+                    {
+                        // Finder opens the folder with the file selected.
+                        using (Process process = Process.Start(new ProcessStartInfo("open") { ArgumentList = { "-R", filePath }, UseShellExecute = false }))
+                        {
+                        }
+                    }
 
                     DebugHelper.WriteLine("Folder opened with file: " + filePath);
 

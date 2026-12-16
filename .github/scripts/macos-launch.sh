@@ -2,7 +2,8 @@
 # Starts the macOS build three times and stops it again:
 #   first-run    a first run, which has to reach the welcome window
 #   main-window  the welcome window switched off, which has to reach the main window
-#   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture
+#   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture.
+#                A hotkey is pressed as well, and what it did is reported
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
 set -u
 
@@ -76,6 +77,17 @@ check_capture() {
     else
         echo "capture: no active window picture after 60 seconds"
         failed=1
+    fi
+
+    # A hotkey: Control + Shift + 3 is the default for a picture of the whole screen
+    if osascript -e 'tell application "System Events" to key code 20 using {control down, shift down}' 2> "$dir/keys.txt"; then
+        if wait_for_shots 3 30; then
+            echo "capture: hotkey picture written"
+        else
+            echo "capture: the keys were pressed but no picture came (not counted as a failure yet)"
+        fi
+    else
+        echo "capture: could not press keys here: $(cat "$dir/keys.txt")"
     fi
 
     find "$shots" -name '*.png' | while read -r file; do

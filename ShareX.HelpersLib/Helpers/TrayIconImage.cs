@@ -107,6 +107,7 @@ public static class TrayIconImage
             System.Drawing.Color.White;
     }
 
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     private static bool IsLightTaskbarTheme()
     {
         int? value = RegistryHelpers.GetValueDWord(

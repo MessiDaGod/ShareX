@@ -98,6 +98,8 @@ public partial class NotificationWindow : Window
     // before it is first shown, and keep the styles whenever Avalonia rewrites them.
     private void ApplyToolWindowStyle()
     {
+        if (!OperatingSystem.IsWindows()) return;
+
         const uint extraExStyles = (uint)(WindowStyles.WS_EX_TOOLWINDOW | WindowStyles.WS_EX_NOACTIVATE);
 
         Win32Properties.AddWindowStylesCallback(this, (style, exStyle) => (style, exStyle | extraExStyles));

@@ -583,8 +583,8 @@ namespace ShareX.HelpersLib
                 using (WindowsIdentity identity = WindowsIdentity.GetCurrent())
                 {
                     WindowsPrincipal principal = new WindowsPrincipal(identity);
-                    SecurityIdentifier sid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null);
-                    return principal.UserClaims.Any(x => x.Value.Contains(sid.Value));
+                    string sid = new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null).Value;
+                    return principal.UserClaims.Any(x => x.Value.Contains(sid));
                 }
             }
             catch
@@ -635,7 +635,7 @@ namespace ShareX.HelpersLib
 
         public static string GetOperatingSystemProductName(bool includeBit = false)
         {
-            string productName = RegistryHelpers.GetValueString(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName", RegistryHive.LocalMachine);
+            string productName = OperatingSystem.IsWindows() ? RegistryHelpers.GetValueString(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion", "ProductName", RegistryHive.LocalMachine) : null;
 
             if (string.IsNullOrEmpty(productName))
             {

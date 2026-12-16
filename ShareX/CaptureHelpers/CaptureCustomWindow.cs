@@ -40,7 +40,7 @@ namespace ShareX
 
             if (!string.IsNullOrEmpty(windowTitle))
             {
-                IntPtr hWnd = NativeMethods.SearchWindow(windowTitle);
+                IntPtr hWnd = OperatingSystem.IsWindows() ? NativeMethods.SearchWindow(windowTitle) : MacOSDesktop.SearchWindow(windowTitle);
 
                 if (hWnd == IntPtr.Zero)
                 {

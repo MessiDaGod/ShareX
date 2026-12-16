@@ -102,7 +102,7 @@ internal sealed class MainForm
         if (m.Message == (int)WindowsMessages.QUERYENDSESSION)
         {
             EndSessionReasons reason = (EndSessionReasons)m.LParam.ToInt64();
-            if (reason.HasFlag(EndSessionReasons.ENDSESSION_CLOSEAPP))
+            if (reason.HasFlag(EndSessionReasons.ENDSESSION_CLOSEAPP) && OperatingSystem.IsWindows())
             {
                 NativeMethods.RegisterApplicationRestart("-silent", 0);
             }

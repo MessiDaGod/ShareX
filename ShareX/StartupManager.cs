@@ -59,6 +59,11 @@ namespace ShareX
 #if MicrosoftStore
                 return (StartupState)packageTask.State;
 #else
+                if (!OperatingSystem.IsWindows())
+                {
+                    return MacOSLaunchAgent.Exists ? StartupState.Enabled : StartupState.Disabled;
+                }
+
                 if (ShortcutHelpers.CheckShortcut(Environment.SpecialFolder.Startup, "ShareX", StartupTargetPath))
                 {
                     if (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder",
@@ -93,6 +98,12 @@ namespace ShareX
                     throw new NotSupportedException();
                 }
 #else
+                if (!OperatingSystem.IsWindows())
+                {
+                    MacOSLaunchAgent.Set(value == StartupState.Enabled, StartupTargetPath, "-silent");
+                    return;
+                }
+
                 if (value == StartupState.Enabled || value == StartupState.Disabled)
                 {
                     ShortcutHelpers.SetShortcut(value == StartupState.Enabled, Environment.SpecialFolder.Startup, "ShareX", StartupTargetPath, "-silent");

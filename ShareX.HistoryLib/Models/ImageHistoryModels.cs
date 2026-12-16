@@ -248,7 +248,7 @@ public sealed class ImageHistoryThumbnailLoader : IDisposable
 
         try
         {
-            using DrawingBitmap? shellThumbnail = NativeMethods.GetFileThumbnail(filePath, new DrawingSize(width, height));
+            using DrawingBitmap? shellThumbnail = OperatingSystem.IsWindows() ? NativeMethods.GetFileThumbnail(filePath, new DrawingSize(width, height)) : null;
             if (shellThumbnail != null)
             {
                 if (token.IsCancellationRequested) return null;

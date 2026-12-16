@@ -124,7 +124,7 @@ internal partial class ScreenRecorderBarWindow : Window
         Opened += (_, _) =>
         {
             IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-            if (handle != IntPtr.Zero)
+            if (handle != IntPtr.Zero && OperatingSystem.IsWindows())
             {
                 WindowInfo info = new(handle);
                 info.ExStyle |= WindowStyles.WS_EX_TOOLWINDOW;
@@ -471,7 +471,7 @@ internal partial class ScreenRecorderBarWindow : Window
         // Keep the outline behind the interactive bar when the windows overlap.
         IntPtr barHandle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
         IntPtr regionHandle = _regionWindow.TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
-        if (barHandle != IntPtr.Zero && regionHandle != IntPtr.Zero)
+        if (barHandle != IntPtr.Zero && regionHandle != IntPtr.Zero && OperatingSystem.IsWindows())
         {
             NativeMethods.SetWindowPos(regionHandle, barHandle, 0, 0, 0, 0,
                 SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE | SetWindowPosFlags.SWP_NOACTIVATE);
