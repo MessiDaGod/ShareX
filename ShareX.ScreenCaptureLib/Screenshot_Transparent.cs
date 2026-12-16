@@ -55,6 +55,9 @@ namespace ShareX.ScreenCaptureLib
 
         private Bitmap CaptureWindowTransparentCore(IntPtr handle, Bitmap windowImage, Rectangle windowRectangle)
         {
+            // macOS hands a window over with its corners already transparent.
+            if (!OperatingSystem.IsWindows()) return windowImage == null ? CaptureWindow(handle) : null;
+
             if (handle != IntPtr.Zero)
             {
                 Rectangle rect = CaptureHelpers.GetWindowRectangle(handle);
@@ -224,6 +227,7 @@ namespace ShareX.ScreenCaptureLib
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static void FlushCaptureBackground()
         {
             if (NativeMethods.IsDWMEnabled()) DwmFlush();
@@ -236,7 +240,7 @@ namespace ShareX.ScreenCaptureLib
 
         public Bitmap CaptureActiveWindowTransparent()
         {
-            IntPtr handle = NativeMethods.GetForegroundWindow();
+            IntPtr handle = CaptureHelpers.GetActiveWindowHandle();
 
             return CaptureWindowTransparent(handle);
         }

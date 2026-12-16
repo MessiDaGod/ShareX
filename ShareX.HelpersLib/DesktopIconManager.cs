@@ -31,6 +31,8 @@ namespace ShareX.HelpersLib
     {
         public static bool AreDesktopIconsVisible()
         {
+            if (!OperatingSystem.IsWindows()) return false;
+
             IntPtr hIcons = GetDesktopListViewHandle();
 
             return hIcons != IntPtr.Zero && NativeMethods.IsWindowVisible(hIcons);
@@ -38,6 +40,8 @@ namespace ShareX.HelpersLib
 
         public static bool SetDesktopIconsVisibility(bool show)
         {
+            if (!OperatingSystem.IsWindows()) return false;
+
             IntPtr hIcons = GetDesktopListViewHandle();
 
             if (hIcons != IntPtr.Zero)
@@ -50,6 +54,7 @@ namespace ShareX.HelpersLib
             return false;
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private static IntPtr GetDesktopListViewHandle()
         {
             IntPtr progman = NativeMethods.FindWindow("Progman", null);

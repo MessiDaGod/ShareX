@@ -35,11 +35,11 @@ namespace ShareX.HelpersLib
 
         public bool IsHandleCreated => Handle != IntPtr.Zero;
 
-        public string Text => NativeMethods.GetWindowText(Handle);
+        public string Text => OperatingSystem.IsWindows() ? NativeMethods.GetWindowText(Handle) : MacOSDesktop.GetWindowTitle(Handle);
 
-        public string ClassName => NativeMethods.GetClassName(Handle);
+        public string ClassName => OperatingSystem.IsWindows() ? NativeMethods.GetClassName(Handle) : "";
 
-        public Process Process => NativeMethods.GetProcessByWindowHandle(Handle);
+        public Process Process => OperatingSystem.IsWindows() ? NativeMethods.GetProcessByWindowHandle(Handle) : MacOSDesktop.GetWindowProcess(Handle);
 
         public string ProcessName
         {
@@ -76,12 +76,13 @@ namespace ShareX.HelpersLib
             }
         }
 
-        public IntPtr Parent => NativeMethods.GetParent(Handle);
+        public IntPtr Parent => OperatingSystem.IsWindows() ? NativeMethods.GetParent(Handle) : IntPtr.Zero;
 
         public Rectangle Rectangle => CaptureHelpers.GetWindowRectangle(Handle);
 
-        public Rectangle ClientRectangle => NativeMethods.GetClientRect(Handle);
+        public Rectangle ClientRectangle => OperatingSystem.IsWindows() ? NativeMethods.GetClientRect(Handle) : Rectangle;
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public WindowStyles Style
         {
             get
@@ -94,6 +95,7 @@ namespace ShareX.HelpersLib
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public WindowStyles ExStyle
         {
             get
@@ -106,6 +108,7 @@ namespace ShareX.HelpersLib
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public bool Layered
         {
             get
@@ -125,6 +128,7 @@ namespace ShareX.HelpersLib
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public bool TopMost
         {
             get
@@ -138,6 +142,7 @@ namespace ShareX.HelpersLib
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public byte Opacity
         {
             get
@@ -164,17 +169,19 @@ namespace ShareX.HelpersLib
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public Icon Icon => NativeMethods.GetApplicationIcon(Handle);
 
-        public bool IsMaximized => NativeMethods.IsZoomed(Handle);
+        public bool IsMaximized => OperatingSystem.IsWindows() && NativeMethods.IsZoomed(Handle);
 
-        public bool IsMinimized => NativeMethods.IsIconic(Handle);
+        public bool IsMinimized => OperatingSystem.IsWindows() && NativeMethods.IsIconic(Handle);
 
-        public bool IsVisible => NativeMethods.IsWindowVisible(Handle);
+        // macOS lists only the windows that are on screen, so one that is listed is visible.
+        public bool IsVisible => OperatingSystem.IsWindows() ? NativeMethods.IsWindowVisible(Handle) : MacOSDesktop.GetWindow(Handle) != null;
 
-        public bool IsCloaked => NativeMethods.IsWindowCloaked(Handle);
+        public bool IsCloaked => OperatingSystem.IsWindows() && NativeMethods.IsWindowCloaked(Handle);
 
-        public bool IsActive => NativeMethods.IsActive(Handle);
+        public bool IsActive => OperatingSystem.IsWindows() ? NativeMethods.IsActive(Handle) : Handle != IntPtr.Zero && Handle == MacOSDesktop.GetActiveWindowHandle();
 
         public WindowInfo(IntPtr handle)
         {
@@ -183,7 +190,7 @@ namespace ShareX.HelpersLib
 
         public void Activate()
         {
-            if (IsHandleCreated)
+            if (IsHandleCreated && OperatingSystem.IsWindows())
             {
                 NativeMethods.SetForegroundWindow(Handle);
             }
@@ -191,7 +198,7 @@ namespace ShareX.HelpersLib
 
         public void BringToFront()
         {
-            if (IsHandleCreated)
+            if (IsHandleCreated && OperatingSystem.IsWindows())
             {
                 SetWindowPos(SetWindowPosFlags.SWP_NOMOVE | SetWindowPosFlags.SWP_NOSIZE);
             }
@@ -199,27 +206,31 @@ namespace ShareX.HelpersLib
 
         public void Restore()
         {
-            if (IsHandleCreated)
+            if (IsHandleCreated && OperatingSystem.IsWindows())
             {
                 NativeMethods.ShowWindow(Handle, (int)WindowShowStyle.Restore);
             }
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void SetWindowPos(SetWindowPosFlags flags)
         {
             SetWindowPos((IntPtr)NativeConstants.HWND_TOP, 0, 0, 0, 0, flags);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void SetWindowPos(Rectangle rect, SetWindowPosFlags flags)
         {
             SetWindowPos((IntPtr)NativeConstants.HWND_TOP, rect.X, rect.Y, rect.Width, rect.Height, flags);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void SetWindowPos(IntPtr insertAfter, SetWindowPosFlags flags)
         {
             SetWindowPos(insertAfter, 0, 0, 0, 0, flags);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         public void SetWindowPos(IntPtr insertAfter, int x, int y, int width, int height, SetWindowPosFlags flags)
         {
             NativeMethods.SetWindowPos(Handle, insertAfter, x, y, width, height, flags);

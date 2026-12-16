@@ -309,7 +309,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         try
         {
             CaptureHelpers.GetScreenBounds();
-            WindowsImageInterop.Capture(new System.Drawing.Rectangle(0, 0, 1, 1))?.Dispose();
+            // Not on macOS: a capture there starts a program, and the first one has macOS ask for Screen Recording.
+            if (OperatingSystem.IsWindows()) WindowsImageInterop.Capture(new System.Drawing.Rectangle(0, 0, 1, 1))?.Dispose();
         }
         catch (Exception e)
         {

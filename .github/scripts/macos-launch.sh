@@ -1,29 +1,99 @@
 #!/bin/bash
-# Starts the macOS build twice and stops it again: once as a first run, which has to reach the welcome window,
-# and once with the welcome window switched off, which has to reach the main window.
+# Starts the macOS build three times and stops it again:
+#   first-run    a first run, which has to reach the welcome window
+#   main-window  the welcome window switched off, which has to reach the main window
+#   capture      started with -PrintScreen, then handed -ActiveWindow by a second start; each has to save a picture
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
 set -u
 
 out="${RUNNER_TEMP:-/tmp}/launch"
 app="ShareX/bin/Debug/osx-arm64/ShareX"
 personal="$HOME/Library/Application Support/ShareX"
+shots="$HOME/Pictures/ShareX"
 wait_seconds=90
 failed=0
+check=""
 
 mkdir -p "$out"
 if [ ! -x "$app" ]; then
     app="ShareX/bin/Debug/osx-x64/ShareX"
 fi
 
-# launch <name> <text the log must reach>
+count_shots() {
+    find "$shots" -name '*.png' 2>/dev/null | wc -l | tr -d ' '
+}
+
+# wait_for_shots <how many> <seconds>
+wait_for_shots() {
+    for _ in $(seq 1 "$2"); do
+        if [ "$(count_shots)" -ge "$1" ]; then
+            # Let the file be finished
+            sleep 2
+            return 0
+        fi
+        sleep 1
+    done
+    return 1
+}
+
+size_of() {
+    sips -g pixelWidth -g pixelHeight "$1" 2>/dev/null | awk '/pixel/ { printf "%s ", $2 }'
+}
+
+# Runs while the app started with -PrintScreen is up
+check_capture() {
+    local dir="$1" first reference second
+
+    if wait_for_shots 1 60; then
+        first=$(find "$shots" -name '*.png' | head -1)
+        screencapture -x "$dir/reference.png"
+        echo "capture: full screen picture is $(size_of "$first"), the system's own is $(size_of "$dir/reference.png")"
+        if [ "$(size_of "$first")" != "$(size_of "$dir/reference.png")" ]; then
+            echo "capture: the full screen picture is not the size of the screen"
+            failed=1
+        fi
+    else
+        echo "capture: no full screen picture after 60 seconds"
+        failed=1
+    fi
+
+    # A second start hands its command to the one that is running, and ends
+    "$app" -ActiveWindow > "$dir/second-stdout.txt" 2> "$dir/second-stderr.txt" &
+    second=$!
+    for _ in $(seq 1 30); do
+        kill -0 "$second" 2>/dev/null || break
+        sleep 1
+    done
+    if kill -0 "$second" 2>/dev/null; then
+        echo "capture: the second start did not end by itself"
+        kill -9 "$second" 2>/dev/null
+        failed=1
+    fi
+    wait "$second" 2>/dev/null
+
+    if wait_for_shots 2 60; then
+        echo "capture: active window picture written"
+    else
+        echo "capture: no active window picture after 60 seconds"
+        failed=1
+    fi
+
+    find "$shots" -name '*.png' | while read -r file; do
+        echo "capture: $(basename "$file") is $(size_of "$file")"
+        cp "$file" "$dir/"
+    done
+}
+
+# launch <name> <text the log must reach> [arguments for the app]
 launch() {
     local name="$1" expect="$2" dir="$out/$1" pid started=0 ended=0 code=0
+    shift 2
     mkdir -p "$dir"
     rm -f "$personal"/Logs/*.txt
 
-    "$app" > "$dir/stdout.txt" 2> "$dir/stderr.txt" &
+    "$app" "$@" > "$dir/stdout.txt" 2> "$dir/stderr.txt" &
     pid=$!
-    echo "===== $name: started $app as $pid"
+    echo "===== $name: started $app $* as $pid"
 
     for _ in $(seq 1 "$wait_seconds"); do
         sleep 1
@@ -42,6 +112,9 @@ launch() {
         code=$?
         echo "The app ended by itself with exit code $code"
     else
+        if [ "$started" = 1 ] && [ -n "$check" ]; then
+            "$check" "$dir"
+        fi
         # Let the windows settle before the picture
         sleep 8
         screencapture -x "$dir/screen.png" || echo "No screen picture"
@@ -79,8 +152,13 @@ launch() {
 launch first-run "Start screen opening."
 
 mkdir -p "$personal"
-echo '{ "ShowStartScreen": false }' > "$personal/ApplicationConfig.json"
+echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/ApplicationConfig.json"
 launch main-window "Startup time:"
+
+rm -rf "$shots"
+check=check_capture
+launch capture "Startup time:" -PrintScreen
+check=""
 
 ls "$HOME/Library/Logs/DiagnosticReports" 2>/dev/null | grep -i sharex | while read -r report; do
     cp "$HOME/Library/Logs/DiagnosticReports/$report" "$out/"

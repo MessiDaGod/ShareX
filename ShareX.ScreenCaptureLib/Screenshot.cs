@@ -60,6 +60,8 @@ namespace ShareX.ScreenCaptureLib
 
         public Bitmap CaptureWindow(IntPtr handle)
         {
+            if (!OperatingSystem.IsWindows()) return MacOSScreenCapture.CaptureWindow(handle, CaptureCursor, CaptureShadow);
+
             if (handle.ToInt32() > 0)
             {
                 Rectangle rect;
@@ -98,7 +100,7 @@ namespace ShareX.ScreenCaptureLib
 
         public Bitmap CaptureActiveWindow()
         {
-            IntPtr handle = NativeMethods.GetForegroundWindow();
+            IntPtr handle = CaptureHelpers.GetActiveWindowHandle();
 
             return CaptureWindow(handle);
         }
@@ -112,10 +114,13 @@ namespace ShareX.ScreenCaptureLib
 
         private Bitmap CaptureRectangleNative(Rectangle rect, bool captureCursor = false)
         {
+            if (!OperatingSystem.IsWindows()) return MacOSScreenCapture.CaptureRectangle(rect, captureCursor);
+
             IntPtr handle = NativeMethods.GetDesktopWindow();
             return CaptureRectangleNative(handle, rect, captureCursor);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private Bitmap CaptureRectangleNative(IntPtr handle, Rectangle rect, bool captureCursor = false)
         {
             if (rect.Width == 0 || rect.Height == 0)
@@ -155,6 +160,7 @@ namespace ShareX.ScreenCaptureLib
             return CaptureRectangleGDI(handle, rect, captureCursor);
         }
 
+        [System.Runtime.Versioning.SupportedOSPlatform("windows")]
         private Bitmap CaptureRectangleGDI(IntPtr handle, Rectangle rect, bool captureCursor)
         {
             return WindowsImageInterop.Capture(rect, captureCursor ? dc =>

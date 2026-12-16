@@ -90,6 +90,8 @@ namespace ShareX.HelpersLib
 
         public static Point GetCursorPosition()
         {
+            if (!OperatingSystem.IsWindows()) return MacOSDesktop.GetCursorPosition();
+
             if (NativeMethods.GetCursorPos(out POINT point))
             {
                 return (Point)point;
@@ -100,6 +102,12 @@ namespace ShareX.HelpersLib
 
         public static void SetCursorPosition(int x, int y)
         {
+            if (!OperatingSystem.IsWindows())
+            {
+                MacOSDesktop.SetCursorPosition(x, y);
+                return;
+            }
+
             NativeMethods.SetCursorPos(x, y);
         }
 
@@ -115,6 +123,8 @@ namespace ShareX.HelpersLib
 
         public static Color GetPixelColor(int x, int y)
         {
+            if (!OperatingSystem.IsWindows()) return MacOSScreenCapture.GetPixelColor(x, y);
+
             IntPtr hdc = NativeMethods.GetDC(IntPtr.Zero);
             uint pixel = NativeMethods.GetPixel(hdc, x, y);
             NativeMethods.ReleaseDC(IntPtr.Zero, hdc);
@@ -289,6 +299,8 @@ namespace ShareX.HelpersLib
 
         public static Rectangle GetWindowRectangle(IntPtr handle)
         {
+            if (!OperatingSystem.IsWindows()) return MacOSDesktop.GetWindowRectangle(handle);
+
             Rectangle rect = Rectangle.Empty;
 
             if (NativeMethods.IsDWMEnabled() && NativeMethods.GetExtendedFrameBounds(handle, out Rectangle tempRect))
@@ -309,21 +321,27 @@ namespace ShareX.HelpersLib
             return rect;
         }
 
+        /// <summary>The window the user is working in: an HWND on Windows, a window number on macOS.</summary>
+        public static IntPtr GetActiveWindowHandle()
+        {
+            return OperatingSystem.IsWindows() ? NativeMethods.GetForegroundWindow() : MacOSDesktop.GetActiveWindowHandle();
+        }
+
         public static Rectangle GetActiveWindowRectangle()
         {
-            IntPtr handle = NativeMethods.GetForegroundWindow();
+            IntPtr handle = GetActiveWindowHandle();
             return GetWindowRectangle(handle);
         }
 
         public static Rectangle GetActiveWindowClientRectangle()
         {
-            IntPtr handle = NativeMethods.GetForegroundWindow();
-            return NativeMethods.GetClientRect(handle);
+            IntPtr handle = GetActiveWindowHandle();
+            return OperatingSystem.IsWindows() ? NativeMethods.GetClientRect(handle) : GetWindowRectangle(handle);
         }
 
         public static bool IsActiveWindowFullscreen()
         {
-            IntPtr handle = NativeMethods.GetForegroundWindow();
+            IntPtr handle = GetActiveWindowHandle();
 
             if (handle.ToInt32() > 0)
             {
