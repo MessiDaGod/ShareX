@@ -374,7 +374,7 @@ public partial class FFmpegOptionsWindow : Window
                 try
                 {
                     using FFmpegCLIManager ffmpeg = new(ffmpegPath);
-                    devices = ffmpeg.GetDirectShowDevices();
+                    devices = OperatingSystem.IsMacOS() ? ffmpeg.GetAVFoundationDevices() : ffmpeg.GetDirectShowDevices();
                 }
                 catch (Exception ex)
                 {
@@ -402,7 +402,18 @@ public partial class FFmpegOptionsWindow : Window
 
         List<FFmpegCaptureDevice> audioSources = [noSource];
 
-        if (devices != null)
+        if (OperatingSystem.IsMacOS())
+        {
+            // A recording on macOS takes the display its area is on whatever is chosen as the video source, so the
+            // cameras are not offered. The sound inputs are.
+            videoSources = [noSource, new(FFmpegCaptureDevice.GDIGrab.Value, "avfoundation (screen)")];
+
+            if (devices != null)
+            {
+                audioSources.AddRange(devices.AudioDevices.Select(x => new FFmpegCaptureDevice(x, $"avfoundation ({x})")));
+            }
+        }
+        else if (devices != null)
         {
             videoSources.AddRange(devices.VideoDevices.Select(x => new FFmpegCaptureDevice(x, $"dshow ({x})")));
             audioSources.AddRange(devices.AudioDevices.Select(x => new FFmpegCaptureDevice(x, $"dshow ({x})")));

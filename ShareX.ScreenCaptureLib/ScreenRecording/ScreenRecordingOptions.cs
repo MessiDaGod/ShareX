@@ -308,8 +308,7 @@ namespace ShareX.ScreenCaptureLib
                 }
             }
 
-            // A recording on macOS has no sound yet, so it gets no audio encoder either
-            if (FFmpeg.IsAudioSourceSelected && !(IsRecording && OperatingSystem.IsMacOS()))
+            if (FFmpeg.IsAudioSourceSelected)
             {
                 switch (FFmpeg.AudioCodec)
                 {
@@ -344,7 +343,8 @@ namespace ShareX.ScreenCaptureLib
 
         /// <summary>
         /// macOS records one display at a time, whole, so the input is the display most of the area is on and a crop
-        /// filter cuts the area out of it. The video and audio sources chosen for Windows mean nothing here.
+        /// filter cuts the area out of it. The video source chosen for Windows means nothing here. The audio source is the
+        /// name of a sound input as FFmpeg lists it: a microphone, or a loopback device for what the Mac is playing.
         /// </summary>
         [System.Runtime.Versioning.SupportedOSPlatform("macos")]
         private void AppendMacOSScreenInput(StringBuilder args, string framerate, bool isCustom)
@@ -359,7 +359,10 @@ namespace ShareX.ScreenCaptureLib
             args.Append("-pixel_format bgr0 "); // As on Windows: color is not halved before the encoder sees it
             args.Append($"-capture_cursor {cursor} ");
             args.Append($"-framerate {framerate} ");
-            args.Append($"-i \"Capture screen {screenIndex}:none\" ");
+            // By name: the numbers FFmpeg gives the sound inputs change when one is plugged in or taken out
+            string audio = FFmpeg.IsAudioSourceSelected ? FFmpeg.AudioSource.Replace("\"", "\\\"") : "none";
+
+            args.Append($"-i \"Capture screen {screenIndex}:{audio}\" ");
 
             if (isCustom)
             {

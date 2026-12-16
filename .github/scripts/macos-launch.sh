@@ -7,6 +7,7 @@
 #                the mouse highlighter is switched on as well, and what each did is reported
 #   menu         started with -silent: a click on the Dock icon has to bring the main window up, the ShareX menu in the
 #                menu bar has to hold About ShareX and Settings, and Quit in it has to end the app. Fails nothing yet
+#   sound        a recording with the first sound input FFmpeg lists, where this Mac has one. Fails nothing yet
 #   retina       beside a second display of two pixels to a point, made for this start alone. What the app makes of
 #                it is reported and fails nothing yet
 # Each start leaves its log, a picture of the screen and the names of its windows under $RUNNER_TEMP/launch.
@@ -272,6 +273,18 @@ check_menu() {
     fi
 }
 
+# Runs while the app is up with a sound input chosen for recordings
+check_sound() {
+    local dir="$1" file
+
+    check_recording "$dir" sound ScreenRecorder 200 200 600 500 "400 by 300"
+    for file in "$dir"/ScreenRecorder-*.mp4; do
+        [ -f "$file" ] || continue
+        echo "sound: the file's streams (kind, codec, channels): $(ffprobe -v error -show_entries stream=codec_type,codec_name,channels -of csv=p=0 "$file" 2>&1 | tr '\n' ' ')"
+    done
+    grep -hs "avfoundation" "$personal"/Logs/*.txt | tail -1 | cut -c1-400 | sed 's/^/sound: FFmpeg was started with: /'
+}
+
 # Runs while the app is up beside a second display of two pixels to a point
 check_retina() {
     local dir="$1" second left top width height pixels_wide pixels_high shot region
@@ -522,6 +535,25 @@ check=check_menu
 launch menu "Startup time:" -silent
 check=""
 failed=$failed_before
+
+# A recording with sound. FFmpeg lists the sound inputs after the line "AVFoundation audio devices:"
+if command -v ffmpeg > /dev/null; then
+    ffmpeg -hide_banner -f avfoundation -list_devices true -i "" > "$out/sound-devices.txt" 2>&1
+    grep -a "AVFoundation" "$out/sound-devices.txt" | cut -c1-200 | sed 's/^/sound: FFmpeg lists: /'
+    sound=$(awk '/AVFoundation audio devices/ { audio = 1; next } audio && /\] \[[0-9]+\] / { sub(/^.*\] \[[0-9]+\] /, ""); print; exit }' "$out/sound-devices.txt")
+    if [ -n "$sound" ]; then
+        SOUND="$sound" python3 -c 'import json, os; print(json.dumps({"ShowStartScreen": False, "ShowIconPackPrompt": False, "DefaultTaskSettings": {"CaptureSettings": {"FFmpegOptions": {"AudioSource": os.environ["SOUND"]}}}}))' > "$personal/ApplicationConfig.json"
+        echo "sound: recording with: $sound"
+        failed_before=$failed
+        check=check_sound
+        launch sound "Startup time:"
+        check=""
+        failed=$failed_before
+        echo '{ "ShowStartScreen": false, "ShowIconPackPrompt": false }' > "$personal/ApplicationConfig.json"
+    else
+        echo "sound: this Mac has no sound input, so a recording with sound was not tried"
+    fi
+fi
 
 # One more start beside a second display. Nothing in it fails the check yet: no person has seen the app on one.
 helper="$out/virtual-display"

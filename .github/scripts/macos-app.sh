@@ -74,6 +74,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <string>public.app-category.utilities</string>
     <key>NSHighResolutionCapable</key>
     <true/>
+    <key>NSMicrophoneUsageDescription</key>
+    <string>ShareX records sound from the input you choose when a screen recording is set to have sound.</string>
     <key>NSHumanReadableCopyright</key>
     <string>Copyright (c) 2007-2026 ShareX Team</string>
 </dict>

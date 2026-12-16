@@ -285,6 +285,60 @@ namespace ShareX.HelpersLib
             return devices;
         }
 
+        /// <summary>
+        /// The cameras and the sound inputs FFmpeg can read on macOS. The displays it lists among the cameras
+        /// ("Capture screen 0") are left out: a recording takes the display its area is on.
+        /// </summary>
+        public DirectShowDevices GetAVFoundationDevices()
+        {
+            DirectShowDevices devices = new DirectShowDevices();
+
+            Run("-f avfoundation -list_devices true -i \"\"");
+
+            bool isAudio = false;
+
+            foreach (string line in Output.ToString().Lines())
+            {
+                if (line.Contains("AVFoundation video devices"))
+                {
+                    isAudio = false;
+                    continue;
+                }
+                else if (line.Contains("AVFoundation audio devices"))
+                {
+                    isAudio = true;
+                    continue;
+                }
+
+                string deviceName = ParseAVFoundationDevice(line);
+
+                if (deviceName == null)
+                {
+                    continue;
+                }
+
+                if (isAudio)
+                {
+                    devices.AudioDevices.Add(deviceName);
+                }
+                else if (!deviceName.StartsWith("Capture screen ", StringComparison.Ordinal))
+                {
+                    devices.VideoDevices.Add(deviceName);
+                }
+            }
+
+            return devices;
+        }
+
+        /// <summary>
+        /// The name in a line such as "[AVFoundation indev @ 0x7f8] [0] MacBook Pro Microphone", or null for any other line.
+        /// </summary>
+        public static string ParseAVFoundationDevice(string line)
+        {
+            Match match = Regex.Match(line ?? "", @"^\[[^\]]+\] +\[\d+\] +(.+?)\s*$", RegexOptions.CultureInvariant);
+            return match.Success ? match.Groups[1].Value : null;
+        }
+
         public void ConcatenateVideos(string[] inputFiles, string outputFile, bool autoDeleteInputFiles = false)
         {
             string listFile = outputFile + ".txt";
