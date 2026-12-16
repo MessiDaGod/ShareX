@@ -1,0 +1,153 @@
+# Porting ShareX to macOS (platform-agnostic ShareX)
+
+Goal: the `my-sharex` branch builds and runs on macOS (Apple Silicon first, Intel second) from the same
+source tree that still builds and runs on Windows. Not a rewrite: finish the move upstream has already
+started (ShareX 22 is mostly Avalonia) and put every Windows-only call behind an interface with a
+Windows and a macOS implementation.
+
+## Where the code stands (measured 2026-12-15, branch `my-sharex`, ShareX 22.5.0)
+
+The UI is already Avalonia (130+ `.axaml` files). What keeps it on Windows is underneath the UI:
+
+| Project | Target | Windows ties |
+| --- | --- | --- |
+| ShareX (app) | `net11.0-windows10.0.22621.0` | 20 P/Invoke, `System.Drawing` in 20 files, registry (3), leftover `Forms/MainForm.cs` |
+| ShareX.HelpersLib | `net11.0-windows` | **189 P/Invoke** (`Native/`), `System.Drawing` in 52 files, hotkeys, clipboard, tray, taskbar, print, shell links |
+| ShareX.ScreenCaptureLib | `net11.0-windows` | 15 P/Invoke (BitBlt/window enumeration), `System.Drawing` in 13 files |
+| ShareX.ScreenRecordingLib | `net11.0-windows10.0.22621.0` | Windows.Graphics.Capture, D3D11, Media Foundation, avifil32 |
+| ShareX.Tools | `net11.0-windows` | 29 P/Invoke (mouse hook in MouseHighlighter, etc.) |
+| ShareX.ImageEffectsLib | `net11.0-windows` | `System.Drawing` in 22 files |
+| ShareX.UploadersLib | `net11.0-windows` | none found: only the TFM |
+| ShareX.HistoryLib | `net11.0-windows` | 1 `System.Drawing` file |
+| ShareX.PhotoEditor / PixelEditor | `net11.0-windows` | registry (6 / 10) |
+| ShareX.ImageEditor, ShareX.Avalonia, ShareX.Icons, ShareX.OCR | `net11.0` | already cross-platform (OCR is PaddleOCR on ONNX, not Windows OCR) |
+| ShareX.Steam, ShareX.Setup, ShareX.NativeMessagingHost | Windows | **out of scope**: exclude from the mac build |
+
+P/Invoke by DLL: user32 153, gdi32 37, kernel32 21, avifil32 19, dwmapi 16, shell32 10, the rest a handful each.
+
+Existing seams to build on: `HelpersLib/Input/IHotkeyHost.cs` (with `WindowsHotkeyHost.cs`),
+`HelpersLib/Helpers/AvaloniaClipboard.cs` beside `WindowsClipboard.cs`, `ShareX.Avalonia/Integration/DesktopServices.cs`,
+`ShareX/Presentation/MainWindow/TrayIconService.cs`. 29 files already branch on `OperatingSystem.Is*`.
+
+## The approach
+
+1. **One abstraction layer, two implementations.** A `ShareX.Platform` project (`net11.0`) holds the interfaces;
+   `ShareX.Platform.Windows` (`net11.0-windows...`) and `ShareX.Platform.MacOS` (`net11.0-macos` or plain
+   `net11.0` + ObjC interop) implement them. The app picks one at startup. No `#if` scattered through features.
+2. **SkiaSharp replaces System.Drawing everywhere.** `System.Drawing.Common` is Windows-only since .NET 7.
+   Avalonia already renders with Skia, so `Bitmap`/`Graphics`/`Image` become `SKBitmap`/`SKCanvas`/`SKImage`
+   (or Avalonia `Bitmap` at UI edges). `Rectangle`/`Point`/`Size`/`Color` from `System.Drawing.Primitives`
+   are fine cross-platform and can stay.
+3. **Libraries go to plain `net11.0`** as soon as they have no Windows calls left. Only the platform
+   project and the Windows-only extras keep a `-windows` TFM.
+4. **Windows must not regress.** Every phase ends with the Windows build running as it does today.
+   Use the `sharex-update` skill's build to check.
+
+## Platform services to define
+
+| Interface | Windows (today) | macOS |
+| --- | --- | --- |
+| `IScreenCapture` (full screen, monitor, region, window) | BitBlt / DWM | ScreenCaptureKit (`SCScreenshotManager`, macOS 14+); `CGWindowListCreateImage` fallback |
+| `IWindowEnumerator` (window list, bounds, titles, active window) | `EnumWindows`, `GetWindowRect`, DWM frame bounds | `CGWindowListCopyWindowInfo` |
+| `IHotkeyHost` (exists) | `RegisterHotKey` | Carbon `RegisterEventHotKey` (still works, no permission) or `CGEventTap` (needs Accessibility) |
+| `IGlobalMouseHook` (mouse highlighter, auto-capture) | `SetWindowsHookEx` | `CGEventTap` / `NSEvent.addGlobalMonitorForEvents` |
+| `IClipboard` (image, files, text) | Win32 clipboard | Avalonia clipboard + `NSPasteboard` for images/file URLs |
+| `ITrayIcon` | `WindowsTrayIcon` | Avalonia `TrayIcon` (maps to `NSStatusItem`) |
+| `IScreenRecorder` | Graphics Capture + Media Foundation, or FFmpeg `gdigrab`/`ddagrab` | FFmpeg `avfoundation` input first; ScreenCaptureKit + AVAssetWriter later |
+| `IDisplayInfo` (monitors, DPI, scaling) | `DisplayConfigHelper`, shcore | Avalonia `Screens` + `NSScreen.backingScaleFactor` |
+| `IShellIntegration` (open folder, reveal file, startup, shortcuts, file associations) | shell32, `WshShell`, registry | `open -R`, `SMAppService` login item, `Info.plist` document types |
+| `ISettingsStore` replacing registry reads | registry | files under `~/Library/Application Support/ShareX` |
+| `IPrintService` | `WindowsPrintInterop` | skip at first (hide the menu item) |
+| `ITaskbarProgress` | `TaskbarManager` | dock badge / no-op |
+
+## Phases
+
+Each phase is one or more commits on `my-sharex`, Windows build green at the end of each.
+
+### Phase 0 — Build skeleton on the Mac
+- Add `Platforms` `osx-arm64` / `osx-x64` to `Directory.build.props` beside `x64`/`ARM64`, with
+  `RuntimeIdentifier` set per platform. Keep the Windows `PropertyGroup`s untouched.
+- A `ShareX.Mac.slnf` (solution filter) listing only the projects that should build on macOS; drop
+  Steam, Setup, NativeMessagingHost.
+- Make the app run on the Mac with everything Windows stubbed out (`PlatformNotSupported` stubs or
+  no-ops): main window, settings, history, image editor, uploaders. This proves the Avalonia shell and
+  gives a target to fill in.
+- Done when: `dotnet build ShareX.Mac.slnf -c Debug` succeeds on macOS and the main window opens.
+
+### Phase 1 — System.Drawing out
+- Library order (fewest dependents first): HistoryLib → ImageEffectsLib → UploadersLib (TFM only) →
+  ScreenCaptureLib → HelpersLib → Tools → app.
+- Keep conversions at one edge (an `ImageHelpers` Skia set) rather than per call site.
+- Image effects: watch the per-pixel code (`UnsafeBitmap` style), which becomes `SKBitmap.GetPixels()` spans.
+- Done when: no `using System.Drawing;` outside `System.Drawing.Primitives` types, and those libraries target `net11.0`.
+
+### Phase 2 — Platform layer and the P/Invoke move
+- Create `ShareX.Platform` / `.Windows` / `.MacOS`. Move `HelpersLib/Native/*` into `ShareX.Platform.Windows`
+  unchanged first (a pure move), then route callers through the interfaces above.
+- Registry reads become `ISettingsStore` (PhotoEditor and PixelEditor are the biggest users).
+- Done when: HelpersLib, Tools and ScreenCaptureLib build as `net11.0` with no `DllImport`.
+
+### Phase 3 — macOS capture (the core of the app)
+- Region / window / full-screen capture through ScreenCaptureKit. Interop options, best first:
+  a small Swift dynamic library with a C ABI that the .NET side calls through `LibraryImport`; or
+  `net11.0-macos` bindings; or raw `objc_msgSend` interop.
+- Region selector overlay: Avalonia borderless topmost window per `NSScreen`, at the right backing scale.
+  Check multi-monitor with different scale factors and the menu bar / notch area.
+- Permission: Screen Recording (TCC). Detect it with `CGPreflightScreenCaptureAccess`, request with
+  `CGRequestScreenCaptureAccess`, and show a dialog pointing to System Settings when denied.
+- Done when: capture region → image editor → save → copy to clipboard works on the Mac.
+
+### Phase 4 — Hotkeys, tray, clipboard, after-capture tasks
+- Carbon hotkeys (no Accessibility needed). Map ShareX's key model (`InputKey`) to Carbon key codes;
+  Ctrl ↔ Cmd mapping decided once in the mapper, with Print Screen defaults replaced by Cmd+Shift+number
+  style defaults that do not clash with macOS's own (Cmd+Shift+3/4/5).
+- Menu-bar icon via Avalonia `TrayIcon`; macOS app should be an accessory app (`LSUIElement`) with an
+  optional Dock icon.
+- Clipboard image + file URL through `NSPasteboard`.
+- Done when: a hotkey captures and uploads with the menu-bar icon only.
+
+### Phase 5 — Screen recording
+- First pass: FFmpeg with `-f avfoundation` (screen index from `ffmpeg -f avfoundation -list_devices true -i ""`),
+  region by crop filter. `FFmpegCLIManager` already drives FFmpeg; add the mac device and a mac FFmpeg download.
+- GIF output works through the same FFmpeg path.
+- Later: ScreenCaptureKit stream + AVAssetWriter for cursor/audio quality.
+- Audio capture needs a loopback device on macOS (or ScreenCaptureKit's audio on 13+).
+
+### Phase 6 — Packaging
+- `.app` bundle: `Info.plist` (`CFBundleIdentifier`, `LSUIElement`, `NSScreenCaptureUsageDescription`,
+  `NSAppleEventsUsageDescription` if needed), icon `.icns`, `dotnet publish -r osx-arm64 --self-contained`.
+- Ad-hoc codesign for personal use (`codesign --force --deep -s -`); TCC remembers the permission by
+  signature, so an unsigned rebuild re-asks for Screen Recording every time. A stable self-signed
+  certificate avoids that.
+- Settings / history / screenshots under `~/Library/Application Support/ShareX` and `~/Pictures/ShareX`.
+- Optional: universal binary (`lipo`), DMG.
+
+### Phase 7 — Keep it mergeable with upstream
+- The `sharex-update` skill rebases `my-sharex` onto upstream `develop`. Keep the port in as few, as
+  mechanical commits as possible, and keep feature code free of platform branches, so rebases stay cheap.
+- If upstream accepts any of this (they have said Linux/macOS is a long-term goal), Phase 1 and 2 are the
+  pieces worth offering as PRs.
+
+## Out of scope for the first Mac build
+Steam build, the Windows installer, Microsoft Store config, the browser native-messaging host,
+printing, Windows shell context menu ("Upload with ShareX"), and DirectX-specific capture options.
+Hide their settings on macOS rather than leaving dead switches.
+
+## Testing
+- Windows: build with the `sharex-update` skill's steps and run the usual capture → editor → upload path.
+- macOS: needs a real Mac (the capture APIs and TCC cannot be checked from Windows). Check: Retina and a
+  non-Retina external monitor together, Screen Recording permission denied then granted, hotkeys while
+  another app is focused, upload to a custom uploader, history survives a restart.
+- Add a headless test project for the Skia image code (effects, resize, encode) that runs on both OSes.
+
+## Risks and open decisions
+- **Interop choice for macOS APIs** (Swift shim vs `net11.0-macos` bindings vs raw ObjC). Swift shim is
+  the recommendation: smallest surface, easiest to debug, no workload install.
+- **Hotkey defaults** on macOS clash with system shortcuts; decide the default set.
+- **System.Drawing removal is the largest single job** (~480 `Bitmap` references) and touches code upstream
+  changes often, so it is also the main rebase-conflict risk.
+- ScreenCaptureKit needs macOS 14 for single screenshots; decide the minimum macOS version (14 recommended).
+
+## Prompt to start a session
+> Read `PORTING_TO_MACOS.md` in the ShareX repo and do Phase 0 on the `my-sharex` branch. Keep the
+> Windows build working, commit each step, and stop at the end of the phase with what is left.
