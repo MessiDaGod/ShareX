@@ -484,11 +484,11 @@ internal sealed class TaskSettingsPageBuilder
                 Check(Strings.TaskSettingsWindow_ShowCursorInScreenshots, () => capture.ShowCursor, value => capture.ShowCursor = value),
                 Row(Strings.TaskSettingsWindow_ScreenshotDelaySeconds, Number(() => capture.ScreenshotDelay, value => capture.ScreenshotDelay = value, 0, 60, 0.1m)),
                 Check(Strings.TaskSettingsWindow_CaptureWindowWithTransparency, transparent), shadow,
-                Row(Strings.TaskSettingsWindow_ShadowOffset, shadowOffset),
-                Check(Strings.TaskSettingsWindow_CaptureClientAreaForWindowCaptures, () => capture.CaptureClientArea, value => capture.CaptureClientArea = value),
-                Check(Strings.TaskSettingsWindow_HideTaskbarWhenItIntersectsACapturedWindow, () => capture.CaptureAutoHideTaskbar, value => capture.CaptureAutoHideTaskbar = value),
-                Check(Strings.TaskSettingsWindow_AutomaticallyHideDesktopIcons, () => capture.CaptureAutoHideDesktopIcons, value => capture.CaptureAutoHideDesktopIcons = value),
-                Check(Strings.TaskSettingsWindow_HDRScreenshotColorCorrector, () => capture.HDRScreenshotColorCorrection, value => capture.HDRScreenshotColorCorrection = value)),
+                WindowsOnly(Row(Strings.TaskSettingsWindow_ShadowOffset, shadowOffset)),
+                WindowsOnly(Check(Strings.TaskSettingsWindow_CaptureClientAreaForWindowCaptures, () => capture.CaptureClientArea, value => capture.CaptureClientArea = value)),
+                WindowsOnly(Check(Strings.TaskSettingsWindow_HideTaskbarWhenItIntersectsACapturedWindow, () => capture.CaptureAutoHideTaskbar, value => capture.CaptureAutoHideTaskbar = value)),
+                WindowsOnly(Check(Strings.TaskSettingsWindow_AutomaticallyHideDesktopIcons, () => capture.CaptureAutoHideDesktopIcons, value => capture.CaptureAutoHideDesktopIcons = value)),
+                WindowsOnly(Check(Strings.TaskSettingsWindow_HDRScreenshotColorCorrector, () => capture.HDRScreenshotColorCorrection, value => capture.HDRScreenshotColorCorrection = value))),
             EnabledCard(_captureOverride, Strings.TaskSettingsWindow_PreconfiguredRegion, regionGrid, selectRegion),
             EnabledCard(_captureOverride, Strings.TaskSettingsWindow_PreconfiguredWindow,
                 Row(Strings.TaskSettingsWindow_WindowTitle, Text(() => capture.CaptureCustomWindow, value => capture.CaptureCustomWindow = value))));
@@ -530,8 +530,9 @@ internal sealed class TaskSettingsPageBuilder
             EnabledCard(_captureOverride, Strings.TaskSettingsWindow_Selection,
                 quickCapture,
                 Check(Strings.TaskSettingsWindow_MultiRegionMode, multiRegion),
-                Check(Strings.TaskSettingsWindow_DetectWindowRegions, detectWindows), detectControls,
-                Check(Strings.TaskSettingsWindow_RestrictCaptureAndCursorToTheActiveMonitor, () => options.ActiveMonitorMode, value => options.ActiveMonitorMode = value),
+                Check(Strings.TaskSettingsWindow_DetectWindowRegions, detectWindows), WindowsOnly(detectControls),
+                // Elsewhere region capture always opens on the display under the mouse
+                WindowsOnly(Check(Strings.TaskSettingsWindow_RestrictCaptureAndCursorToTheActiveMonitor, () => options.ActiveMonitorMode, value => options.ActiveMonitorMode = value)),
                 Row(Strings.TaskSettingsWindow_BackgroundDimStrengthPercent, Number(() => options.BackgroundDimStrength, value => options.BackgroundDimStrength = (int)value, 0, 100)),
                 Check(Strings.TaskSettingsWindow_DimHoveredWindowsAndControls, () => options.DimAllExceptSelection, value => options.DimAllExceptSelection = value),
                 Check(Strings.TaskSettingsWindow_CompactRegionCaptureToolbar, () => options.CompactToolbar, value => options.CompactToolbar = value),
@@ -1354,6 +1355,13 @@ internal sealed class TaskSettingsPageBuilder
         };
         SettingsSearch.SetIsAvailabilityContainer(availability, true);
         return availability;
+    }
+
+    /// <summary>Leaves a setting off the page where it does nothing: what it sets is done through Windows calls.</summary>
+    private static T WindowsOnly<T>(T control) where T : Control
+    {
+        control.IsVisible = OperatingSystem.IsWindows();
+        return control;
     }
 
     private static Grid Row(string label, Control editor, string? tooltip = null)
