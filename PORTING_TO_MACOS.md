@@ -57,6 +57,7 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Ruler and classic ruler | open over the whole screen and measure a drag; the pictures were looked at |
 | Screen recording | a 400 by 300 drag gives a 400 by 300 video on both. FFmpeg 9.1 from Homebrew on Apple silicon, 6.1.1 on Intel |
 | Recording as a GIF | 301 by 201, 150 frames, ten seconds, on both |
+| Recording without FFmpeg | with FFmpeg's path set to one that is not there, `screencapture` recorded a 400 by 300 `.mov` of 8.6 seconds and finished it when Stop was pressed (Intel) |
 | Pause and Resume | paused after 5.8 seconds, resumed, two parts joined into one video of 12.6 seconds with the pause left out (Intel) |
 | Sound | the first sound input FFmpeg lists, recorded beside the screen: an H.264 video with AAC sound in two channels (Intel) |
 | The bar and the frame of a recording | the bar sits under the area with the time, Pause, Restart, Stop and Abort, the frame around it; neither is in the recording |
