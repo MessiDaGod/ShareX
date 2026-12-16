@@ -529,8 +529,13 @@ check_startup() {
 
     echo "startup: the Integration page: $(click_element "$settings" Integration)"
     sleep 2
-    echo "startup: the sign-in option: $(click_element "$settings" "$option")"
+    # Pressed through accessibility first: a dialog of the system's may lie over the option, as on the CI Macs
+    echo "startup: the sign-in option: $(ui_element click "$settings" "$option")"
     sleep 3
+    if [ ! -f "$agent" ]; then
+        echo "startup: the sign-in option, with the mouse: $(click_element "$settings" "$option")"
+        sleep 3
+    fi
     screencapture -x "$dir/menu-settings-startup.png"
     if [ -f "$agent" ]; then
         echo "startup: ticked: the launch agent was written: $(plutil -p "$agent" 2>&1 | tr -s ' \n' ' ' | cut -c1-400)"
@@ -538,8 +543,12 @@ check_startup() {
     else
         echo "startup: ticked: no launch agent at $agent"
     fi
-    echo "startup: the sign-in option again: $(click_element "$settings" "$option")"
+    echo "startup: the sign-in option again: $(ui_element click "$settings" "$option")"
     sleep 3
+    if [ -f "$agent" ]; then
+        echo "startup: the sign-in option again, with the mouse: $(click_element "$settings" "$option")"
+        sleep 3
+    fi
     if [ -f "$agent" ]; then
         echo "startup: unticked: the launch agent is still there"
         rm -f "$agent"
