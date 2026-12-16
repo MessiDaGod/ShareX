@@ -253,6 +253,19 @@ public sealed class ApplicationSettingsViewModel : INotifyPropertyChanged, IDisp
     // macOS opens the menu bar icon's menu on a click and tells the app nothing of it
     public bool TrayClickActionsVisible => !OperatingSystem.IsMacOS();
 
+    // What Windows calls the tray is the menu bar on macOS
+    public string ShowTrayText => OperatingSystem.IsMacOS() ? "Show the menu bar icon" : Strings.ApplicationSettingsWindow_ShowTrayIcon;
+
+    public string SilentRunText => OperatingSystem.IsMacOS() ? "Start in the menu bar, without the main window" : Strings.ApplicationSettingsWindow_MinimizeToTrayOnStart;
+
+    public string TrayIconProgressText => OperatingSystem.IsMacOS() ? "Show progress in the menu bar icon" : Strings.ApplicationSettingsWindow_ShowProgressInTrayIcon;
+
+    public string TrayActionsTitle => OperatingSystem.IsMacOS() ? "Menu bar icon" : Strings.ApplicationSettingsWindow_TrayActions;
+
+    public string RecentTasksInTrayMenuText => OperatingSystem.IsMacOS() ? "Show recent tasks in the menu bar icon's menu" : Strings.ApplicationSettingsWindow_ShowRecentTasksInTrayMenu;
+
+    public string RecentTasksTrayMenuOrderText => OperatingSystem.IsMacOS() ? "In that menu show the most recent tasks first" : Strings.ApplicationSettingsWindow_InTrayMenuShowMostRecentTasksFirst;
+
     public bool UseWhiteShareXIcon
     {
         get => Settings.UseWhiteShareXIcon;
