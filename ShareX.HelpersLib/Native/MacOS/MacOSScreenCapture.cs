@@ -45,6 +45,9 @@ namespace ShareX.HelpersLib
 
         private static bool accessRequested;
 
+        /// <summary>Raised once per run, on the thread that took the picture, when Screen Recording is not allowed.</summary>
+        public static event Action AccessMissing;
+
         /// <summary>True when the user has allowed Screen Recording. Without it other applications' windows are left out.</summary>
         public static bool HasAccess()
         {
@@ -73,6 +76,15 @@ namespace ShareX.HelpersLib
             {
                 DebugHelper.WriteLine("Screen Recording is not allowed for ShareX yet; asking macOS to request it.");
                 MacOSNative.CGRequestScreenCaptureAccess();
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e);
+            }
+
+            try
+            {
+                AccessMissing?.Invoke();
             }
             catch (Exception e)
             {

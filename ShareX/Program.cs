@@ -152,6 +152,11 @@ internal static class Program
 
         IconPackPromptWindow.ShowOnceWithMainWindow();
 
+        if (OperatingSystem.IsMacOS())
+        {
+            ScreenRecordingAccessNotice.Attach();
+        }
+
         DebugHelper.WriteLine("Startup time: {0} ms", _startTimer.ElapsedMilliseconds);
         await ApplicationCommandLine.ExecuteInitialAsync();
 
