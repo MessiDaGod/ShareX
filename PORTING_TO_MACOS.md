@@ -100,6 +100,11 @@ borderless and topmost, inspect window. Checking for updates is off, because an 
 and so is Restart as administrator. The settings for what a click on the tray icon does are not shown: macOS
 opens the menu bar icon's menu on a click and does not tell the app.
 
+Settings that only Windows acts on are left off their pages. In Application settings: the Explorer menu, Send
+To and browser extension options (Integration) and progress in the taskbar button. In Task settings: the
+shadow offset, capturing the client area, hiding the taskbar and the desktop icons, HDR correction, detecting
+the controls inside a window, and keeping region capture to the active monitor.
+
 A recording covers one display: an area that lies over two is cut down to the display most of it is on. The
 Mac's own sound is not an input macOS offers; it takes a loopback driver such as BlackHole, which then shows up
 as a sound input in Task settings, Screen recorder, Screen recording options.
