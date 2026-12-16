@@ -1,13 +1,18 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0-windows10.0.22621.0</TargetFramework>
-    <SupportedOSPlatformVersion>10.0.22621.0</SupportedOSPlatformVersion>
+    <TargetFramework Condition="'$(ShareXTargetOS)' == 'macos'">net11.0</TargetFramework>
+    <SupportedOSPlatformVersion Condition="'$(ShareXTargetOS)' != 'macos'">10.0.22621.0</SupportedOSPlatformVersion>
     <OutputType>Library</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <Description>Windows-native GPU screen recording and WASAPI audio capture</Description>
   </PropertyGroup>
+  <ItemGroup Condition="'$(ShareXTargetOS)' == 'macos'">
+    <!-- Windows.Graphics.Capture needs the Windows target. Video\*.MacOS.cs stand in for these two on macOS. -->
+    <Compile Remove="Video\GraphicsCapture.cs;Video\GraphicsDevice.cs" />
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Vortice.Direct3D11" />
     <PackageReference Include="Vortice.MediaFoundation" />

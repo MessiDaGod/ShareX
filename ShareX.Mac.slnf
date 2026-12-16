@@ -1,0 +1,22 @@
+{
+  "solution": {
+    "path": "ShareX.sln",
+    "projects": [
+      "ShareX\\ShareX.csproj",
+      "ShareX.Avalonia\\ShareX.Avalonia.csproj",
+      "ShareX.HelpersLib\\ShareX.HelpersLib.csproj",
+      "ShareX.HistoryLib\\ShareX.HistoryLib.csproj",
+      "ShareX.Icons\\ShareX.Icons.csproj",
+      "ShareX.ImageEditor\\ShareX.ImageEditor.csproj",
+      "ShareX.ImageEditor.App\\ShareX.ImageEditor.App.csproj",
+      "ShareX.ImageEffectsLib\\ShareX.ImageEffectsLib.csproj",
+      "ShareX.OCR\\ShareX.OCR.csproj",
+      "ShareX.PhotoEditor\\ShareX.PhotoEditor.csproj",
+      "ShareX.PixelEditor\\ShareX.PixelEditor.csproj",
+      "ShareX.ScreenCaptureLib\\ShareX.ScreenCaptureLib.csproj",
+      "ShareX.ScreenRecordingLib\\ShareX.ScreenRecordingLib.csproj",
+      "ShareX.Tools\\ShareX.Tools.csproj",
+      "ShareX.UploadersLib\\ShareX.UploadersLib.csproj"
+    ]
+  }
+}

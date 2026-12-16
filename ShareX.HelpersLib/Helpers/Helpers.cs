@@ -33,7 +33,6 @@ using System.Drawing;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Media;
 using System.Net.NetworkInformation;
 using System.Reflection;
 using System.Resources;
@@ -384,9 +383,8 @@ namespace ShareX.HelpersLib
                 Task.Run(() =>
                 {
                     using (stream)
-                    using (SoundPlayer soundPlayer = new SoundPlayer(stream))
                     {
-                        soundPlayer.Play();
+                        SoundPlayback.Play(stream);
                     }
                 });
             }
@@ -399,9 +397,8 @@ namespace ShareX.HelpersLib
                 Task.Run(() =>
                 {
                     using (stream)
-                    using (SoundPlayer soundPlayer = new SoundPlayer(stream))
                     {
-                        soundPlayer.PlaySync();
+                        SoundPlayback.PlaySync(stream);
                     }
                 });
             }
@@ -413,10 +410,7 @@ namespace ShareX.HelpersLib
             {
                 Task.Run(() =>
                 {
-                    using (SoundPlayer soundPlayer = new SoundPlayer(filePath))
-                    {
-                        soundPlayer.PlaySync();
-                    }
+                    SoundPlayback.PlaySync(filePath);
                 });
             }
         }

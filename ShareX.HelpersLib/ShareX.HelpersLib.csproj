@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net11.0-windows</TargetFramework>
+    <TargetFramework Condition="'$(ShareXTargetOS)' == 'macos'">net11.0</TargetFramework>
     <OutputType>Library</OutputType>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
@@ -9,9 +10,15 @@
     <PackageReference Include="Newtonsoft.Json" />
     <PackageReference Include="SkiaSharp" />
   </ItemGroup>
-  <ItemGroup>
+  <ItemGroup Condition="'$(ShareXTargetOS)' != 'macos'">
     <!-- Existing Windows printing and shell icon interop still require System.Drawing.Common. -->
     <FrameworkReference Include="Microsoft.WindowsDesktop.App" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ShareXTargetOS)' == 'macos'">
+    <!-- Lets the System.Drawing code compile for macOS until it is moved to SkiaSharp. It throws when called there. -->
+    <PackageReference Include="System.Drawing.Common" />
+    <!-- DPAPI.cs compiles against it; on macOS the calls throw, so settings encryption needs its own path there. -->
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\ShareX.Avalonia\ShareX.Avalonia.csproj" />

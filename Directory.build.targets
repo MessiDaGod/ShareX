@@ -1,4 +1,14 @@
 <Project>
+  <!--
+    A file that only one operating system can compile is named for it: Name.Windows.cs or Name.MacOS.cs.
+    Each build leaves the other system's files out (PORTING_TO_MACOS.md).
+  -->
+  <ItemGroup Condition="'$(ShareXTargetOS)' == 'macos'">
+    <Compile Remove="**\*.Windows.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(ShareXTargetOS)' != 'macos'">
+    <Compile Remove="**\*.MacOS.cs" />
+  </ItemGroup>
   <ItemGroup>
     <Compile Update="Properties\Resources.Designer.cs">
       <DesignTime>True</DesignTime>
