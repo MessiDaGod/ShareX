@@ -50,6 +50,7 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Region capture | the overlay covers the menu bar and the Dock; a drag of 400 by 300 gives 401 by 301 |
 | A Retina display beside an ordinary one | desktop 4480 by 1600, the Retina display 2560 by 1600, a 400 by 300 point drag on it 801 by 601, and a recording of it 800 by 600 |
 | A pinned picture, the rulers and the toast on the Retina display | a picture of 801 by 601 pixels pins at its own size (425 by 325 points with its border) inside the display, both rulers open on that display and no wider, and the toast is 400 by 300 points at its bottom right, on both |
+| The region capture toolbar on the Retina display | its buttons are 32 points there, as on the ordinary display; the pictures were looked at |
 | The second display left of the main one | the same three results (its coordinates are negative there) |
 | Hotkeys | all five registered, and pressing Control+Shift+3 took a picture |
 | A second start (`ShareX -RectangleRegion`) | hands its command to the running app and ends |
@@ -85,8 +86,9 @@ The Retina display is a virtual one the script makes for the test
 
 Avalonia gives every screen a scaling of 1 on macOS, a Retina one too; Display diagnostics lists it as a finding.
 A window's own `RenderScaling` is right. So code that needs to know how many pixels a point is on a screen asks
-`ScreenPixels.GetPixelScaling` or `GetScalingAtPixel`, which ask macOS, and never reads `Screen.Scaling`. A pinned
-picture came up at twice its size on the Retina display until it did.
+`ScreenPixels.GetPixelScaling` or `GetScalingAtPixel`, which ask macOS, and never reads `Screen.Scaling`. Until
+it did, a pinned picture came up at twice its size on the Retina display, and the region capture toolbar, its
+magnifier and its labels at half theirs.
 
 ### Written, and not checked anywhere
 
