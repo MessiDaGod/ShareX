@@ -40,6 +40,7 @@ public partial class RulerWindow : Window
 {
     private RulerOverlayControl _overlay = null!;
     private PixelRect _pixelBounds;
+    private double _scaling = 1;
 
     public RulerWindow()
     {
@@ -56,6 +57,11 @@ public partial class RulerWindow : Window
             if (OperatingSystem.IsMacOS())
             {
                 MacOSWindows.CoverMenuBar(this);
+
+                // A window that is opening is kept clear of the menu bar and the Dock, which leaves this one short of the
+                // display. Now that it may lie over them it is given its size again
+                Width = _pixelBounds.Width / _scaling;
+                Height = _pixelBounds.Height / _scaling;
                 Helpers.EnsureWindowPosition(this, _pixelBounds.X, _pixelBounds.Y);
             }
 
@@ -106,9 +112,10 @@ public partial class RulerWindow : Window
         ScreenPixelBuffer screenPixelBuffer = ScreenPixelBuffer.Capture(bounds);
         _overlay.SetScreenPixelBuffer(screenPixelBuffer);
 
+        _scaling = scaling > 0 ? scaling : 1;
         Position = ScreenPixels.ToWindowPosition(bounds.Position);
-        Width = bounds.Width / scaling;
-        Height = bounds.Height / scaling;
+        Width = bounds.Width / _scaling;
+        Height = bounds.Height / _scaling;
     }
 
     private async Task CopyMeasurementAsync()

@@ -201,7 +201,9 @@ namespace ShareX.ImageEditor.Presentation.Views
 
             _autoSizePending = false;
 
-            double scaling = screen.Scaling;
+            // The picture is shown a pixel to a pixel, by the window's own scaling. Avalonia's figure for a screen is
+            // that scaling on Windows, and on macOS it is not: a Retina display's came back as 1
+            double scaling = OperatingSystem.IsMacOS() && RenderScaling > 0 ? RenderScaling : screen.Scaling;
             double imageWidth = previewFrame.Bounds.Width / scaling;
             double imageHeight = previewFrame.Bounds.Height / scaling;
 
