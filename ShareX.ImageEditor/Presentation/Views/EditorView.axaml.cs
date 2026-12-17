@@ -1356,6 +1356,9 @@ namespace ShareX.ImageEditor.Presentation.Views
 
             if (HandleEasterEggKeyDown(e)) return;
 
+            // On a Mac the Command key does what Control does elsewhere, so Command + C copies as Control + C does.
+            KeyModifiers modifiers = GetShortcutModifiers(e.KeyModifiers);
+
             if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && !_inputController.IsDrawingActive)
             {
                 _selectionController.RefreshHoverFeedback(e.KeyModifiers);
@@ -1379,9 +1382,9 @@ namespace ShareX.ImageEditor.Presentation.Views
                         e.Handled = true;
                     }
                 }
-                else if (e.KeyModifiers.HasFlag(KeyModifiers.Control | KeyModifiers.Shift))
+                else if (modifiers.HasFlag(KeyModifiers.Control | KeyModifiers.Shift))
                 {
-                    if (vm.TrySelectToolForToolbarHotkey(e.Key, e.KeyModifiers))
+                    if (TrySelectToolForToolbarHotkey(vm, e.Key, e.KeyModifiers, modifiers))
                     {
                         e.Handled = true;
                         return;
@@ -1408,9 +1411,9 @@ namespace ShareX.ImageEditor.Presentation.Views
                         case Key.S: vm.SaveAsCommand.Execute(null); e.Handled = true; break;
                     }
                 }
-                else if (e.KeyModifiers.HasFlag(KeyModifiers.Control) && !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+                else if (modifiers.HasFlag(KeyModifiers.Control) && !modifiers.HasFlag(KeyModifiers.Shift))
                 {
-                    if (vm.TrySelectToolForToolbarHotkey(e.Key, e.KeyModifiers))
+                    if (TrySelectToolForToolbarHotkey(vm, e.Key, e.KeyModifiers, modifiers))
                     {
                         e.Handled = true;
                         return;
@@ -1506,6 +1509,27 @@ namespace ShareX.ImageEditor.Presentation.Views
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// The modifiers the editor's own shortcuts are checked against. On macOS a held Command key counts as Control;
+        /// elsewhere they are the modifiers as pressed.
+        /// </summary>
+        private static KeyModifiers GetShortcutModifiers(KeyModifiers modifiers)
+        {
+            if (OperatingSystem.IsMacOS() && modifiers.HasFlag(KeyModifiers.Meta))
+            {
+                return (modifiers & ~KeyModifiers.Meta) | KeyModifiers.Control;
+            }
+
+            return modifiers;
+        }
+
+        // A toolbar hotkey that names the Command key itself is matched first, as pressed.
+        private static bool TrySelectToolForToolbarHotkey(MainViewModel vm, Key key, KeyModifiers pressed, KeyModifiers shortcut)
+        {
+            return vm.TrySelectToolForToolbarHotkey(key, pressed) ||
+                (shortcut != pressed && vm.TrySelectToolForToolbarHotkey(key, shortcut));
         }
 
         private void OnKeyUp(object? sender, KeyEventArgs e)
