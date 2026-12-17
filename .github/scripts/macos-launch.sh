@@ -578,6 +578,15 @@ check_trimmer() {
     grep -hs -E "video player could not|video player st|VideoTrimmer|AVFoundation" "$personal"/Logs/*.txt | tail -4 | cut -c1-300 | sed "s/^/$label: trimmer: log: /"
 }
 
+# inside_window <window name> <x> <y>: whether the point is inside the window. An element scrolled out of sight still
+# has a place, and a click there lands on whatever lies under it: on a small screen that was the Dock, which opened
+# Messages. A window whose place cannot be read lets the click through
+inside_window() {
+    local frame
+    frame=$(osascript -e "tell application \"System Events\" to get {position, size} of window \"$1\" of (first process whose name is \"ShareX\")" 2> /dev/null | tr -d ' ')
+    awk -F, -v x="$2" -v y="$3" '{ if (NF != 4) exit 0; exit !(x >= $1 && x < $1 + $3 && y >= $2 && y < $2 + $4) }' <<< "$frame"
+}
+
 # click_element <window name> <name>: clicks the middle of an element with the mouse, for what takes a real click, such
 # as a page in the settings list
 click_element() {
@@ -585,6 +594,11 @@ click_element() {
     place=$(ui_element locate "$1" "$2")
     case "$place" in
         [0-9]*" "[0-9]*)
+            # shellcheck disable=SC2086
+            if [ "$1" != "*" ] && ! inside_window "$1" $place; then
+                echo "not clicked: its place, $place, is outside the window"
+                return
+            fi
             # shellcheck disable=SC2086
             if [ -n "$drag" ]; then
                 "$drag" $place 0.1 > /dev/null 2>&1
@@ -893,7 +907,7 @@ check_retina() {
     "$app" -RectangleRegion > "$dir/region-stdout.txt" 2> "$dir/region-stderr.txt" &
     region=$!
     sleep 10
-    screencapture -x "$dir/region-main.png" "$dir/region-second.png"
+    screencapture -C -x "$dir/region-main.png" "$dir/region-second.png"
     swift "$here/macos-drag.swift" $((left + 200)) $((top + 200)) $((left + 600)) $((top + 500)) > "$dir/drag.txt" 2>&1
     echo "retina: drag: $(tr '\n' ' ' < "$dir/drag.txt")"
     if shot=$(newer_shot "$dir/mark" 30); then
@@ -933,6 +947,11 @@ check_retina() {
         sleep 6
         screencapture -x "$dir/pin-main.png" "$dir/pin-second.png"
         echo "retina: the region picture pinned: windows: $(window_places)"
+        # The mouse over the pinned picture, in a picture that holds the cursor: the hand has to be the size it is on an
+        # ordinary display, which is for a person to judge
+        swift "$here/macos-drag.swift" $((left + width - 217)) $((top + height - 167)) > /dev/null 2>&1
+        sleep 2
+        screencapture -C -x "$dir/pin-cursor-main.png" "$dir/pin-cursor-second.png"
         hand_over "$dir" -PinToScreenCloseAll
         sleep 2
         hand_over "$dir" -ImageEditor "$dir/region.png"

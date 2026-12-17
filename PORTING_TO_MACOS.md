@@ -45,6 +45,7 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | What | Result |
 | --- | --- |
 | Start, welcome window, main window, menu bar icon | reached on both |
+| The main window's title bar | macOS's own close, minimise and zoom buttons at the left, the theme and pin buttons at the right; the three buttons Windows gets are left out (Intel) |
 | Full screen, active window, display under the mouse | written, and the same size as the system's own picture |
 | Region capture | the overlay covers the menu bar and the Dock; a drag of 400 by 300 gives 401 by 301 |
 | A Retina display beside an ordinary one | desktop 4480 by 1600, the Retina display 2560 by 1600, a 400 by 300 point drag on it 801 by 601, and a recording of it 800 by 600 |
