@@ -146,6 +146,17 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             MaximizeCaptionButton.IsVisible = false;
             CloseCaptionButton.IsVisible = false;
             TitleBarText.Margin = new Thickness(78, 0, 12, 0);
+
+            // The system's buttons sit in a title bar of 28 points. The bar is made that high, so that the title and the
+            // two buttons that stay are level with them
+            const double systemTitleBarHeight = 28;
+            TitleBar.Height = systemTitleBarHeight;
+            ExtendClientAreaTitleBarHeightHint = systemTitleBarHeight;
+
+            foreach (Button button in Avalonia.LogicalTree.LogicalExtensions.GetLogicalDescendants(TitleBar).OfType<Button>())
+            {
+                button.Height = systemTitleBarHeight;
+            }
         }
 
         RequestedThemeVariant = ThemeManager.GetCurrentTheme();
