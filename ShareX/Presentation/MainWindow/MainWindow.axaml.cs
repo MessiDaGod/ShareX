@@ -134,6 +134,18 @@ public partial class MainWindow : Window, INotifyPropertyChanged
         _trayMenuBuilder = new MainMenuBuilder(trayMenu: true);
 
         InitializeComponent();
+
+        if (OperatingSystem.IsMacOS())
+        {
+            // macOS puts its own close, minimise and zoom buttons at the left of the title bar, as on every other window
+            // of the app. The three drawn at the right are left out, and the title makes room for the system's
+            WindowDecorations = Avalonia.Controls.WindowDecorations.Full;
+            MinimizeCaptionButton.IsVisible = false;
+            MaximizeCaptionButton.IsVisible = false;
+            CloseCaptionButton.IsVisible = false;
+            TitleBarText.Margin = new Thickness(78, 0, 12, 0);
+        }
+
         RequestedThemeVariant = ThemeManager.GetCurrentTheme();
         Title = ApplicationInfo.Title;
         UpdateTitleBarIcon();

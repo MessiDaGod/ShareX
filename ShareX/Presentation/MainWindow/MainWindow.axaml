@@ -237,7 +237,8 @@
                     BorderThickness="0,0,0,1"
                     chrome:WindowDecorationProperties.ElementRole="TitleBar">
                 <Grid ColumnDefinitions="*,Auto">
-                    <StackPanel Margin="14,0,12,0"
+                    <StackPanel x:Name="TitleBarText"
+                                Margin="14,0,12,0"
                                 Orientation="Horizontal"
                                 Spacing="9"
                                 VerticalAlignment="Center"
@@ -283,14 +284,16 @@
                                                         IsVisible="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}}"/>
                             </Grid>
                         </Button>
-                        <Button Classes="caption-button"
+                        <Button x:Name="MinimizeCaptionButton"
+                                Classes="caption-button"
                                 AutomationProperties.Name="{x:Static res:Strings.MainWindow_Minimize}"
                                 Click="OnMinimizeClick"
                                 chrome:WindowDecorationProperties.ElementRole="MinimizeButton">
                             <controls:IconPresenter Icon="{x:Static icons:AppIcons.CaptionMinimize}"
                                                     FontSize="16"/>
                         </Button>
-                        <Button Classes="caption-button"
+                        <Button x:Name="MaximizeCaptionButton"
+                                Classes="caption-button"
                                 AutomationProperties.Name="{x:Static res:Strings.MainWindow_MaximizeOrRestore}"
                                 Click="OnMaximizeRestoreClick"
                                 chrome:WindowDecorationProperties.ElementRole="MaximizeButton">
@@ -303,7 +306,8 @@
                                                         IsVisible="{Binding IsWindowMaximized}"/>
                             </Grid>
                         </Button>
-                        <Button Classes="caption-button caption-close"
+                        <Button x:Name="CloseCaptionButton"
+                                Classes="caption-button caption-close"
                                 Classes.maximized="{Binding IsWindowMaximized}"
                                 AutomationProperties.Name="{x:Static res:Strings.ActionsToolbarWindow_Close}"
                                 Click="OnCloseClick"
