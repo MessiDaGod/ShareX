@@ -48,6 +48,7 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Full screen, active window, display under the mouse | written, and the same size as the system's own picture |
 | Region capture | the overlay covers the menu bar and the Dock; a drag of 400 by 300 gives 401 by 301 |
 | A Retina display beside an ordinary one | desktop 4480 by 1600, the Retina display 2560 by 1600, a 400 by 300 point drag on it 801 by 601, and a recording of it 800 by 600 |
+| A pinned picture, the rulers and the toast on the Retina display | a picture of 801 by 601 pixels pins at its own size (425 by 325 points with its border) inside the display, both rulers open on that display and no wider, and the toast is 400 by 300 points at its bottom right, on both |
 | The second display left of the main one | the same three results (its coordinates are negative there) |
 | Hotkeys | all five registered, and pressing Control+Shift+3 took a picture |
 | A second start (`ShareX -RectangleRegion`) | hands its command to the running app and ends |
@@ -57,25 +58,34 @@ is how a change is checked before it is pushed; it proves nothing about how the 
 | Ruler and classic ruler | open over the whole screen and measure a drag; the pictures were looked at |
 | Screen recording | a 400 by 300 drag gives a 400 by 300 video on both. FFmpeg 9.1 from Homebrew on Apple silicon, 6.1.1 on Intel |
 | Recording as a GIF | 301 by 201, 150 frames, ten seconds, on both |
-| Recording without FFmpeg | with FFmpeg's path set to one that is not there, `screencapture` recorded a 400 by 300 `.mov` of 8.6 seconds and finished it when Stop was pressed (Intel) |
+| Recording without FFmpeg | with FFmpeg's path set to one that is not there, `screencapture` recorded a 400 by 300 `.mov` and finished it when Stop was pressed, on both |
 | Pause and Resume | paused after about six seconds, resumed, two parts joined into one video of about thirteen seconds with the pause left out, on both |
 | Restart in a recording | Restart pressed on the bar about six seconds in: the video holds only what came after, 6.6 seconds, on both |
-| Sound | the first sound input FFmpeg lists, recorded beside the screen: an H.264 video with AAC sound in two channels (Intel) |
+| Sound | the first sound input FFmpeg lists, recorded beside the screen: an H.264 video with AAC sound in two channels, on both |
 | The bar and the frame of a recording | the bar sits under the area with the time, Pause, Restart, Stop and Abort, the frame around it; neither is in the recording |
 | Scrolling capture | a 300 by 500 area of a long text in TextEdit came out 301 by 5109 on Apple silicon and 301 by 5097 on Intel |
 | Mouse highlighter | a held click shows its ring on both, and switching it on leaves the keyboard with the app in front |
 | The menu bar | the app menu reads About ShareX, Settings…, Services, Hide ShareX, Hide Others, Show All, Quit; About and Settings open, Quit ends the app and saves the settings |
 | Show ShareX in the Dock, off | ShareX is not in the Dock |
 | OCR | reads the text of a capture on Apple silicon. On Intel it says it is not available: ONNX Runtime has no Intel Mac build |
-| The tools | OCR, Image editor, Pin to screen, History, Image history, Color picker, QR code, Hash checker, Clipboard viewer, Video converter, Image combiner and the Video trimmer each open |
+| The tools | OCR, Image editor, Pin to screen, History, Image history, Color picker, QR code, Hash checker, Clipboard viewer, Video converter, Image combiner and the Video trimmer each open. So do the photo editor, pixel editor, image beautifier, image effects, metadata, animated GIF trimmer, background remover, image comparer, icon converter, image splitter, image resizer, image converter, image watermark, image thumbnailer, video thumbnailer, auto capture, network monitor, actions toolbar, monitor test and image viewer, with no exception in the log, on both |
+| Hotkey settings and Task settings | open from the main window, and every page of Task settings was clicked through with no exception in the log, on both |
+| Display diagnostics (Debug menu) | opens, and Copy to clipboard gives its report: each display in points and in pixels, its scale, what Avalonia makes of it, the permissions and FFmpeg, on both |
+| Encrypted settings | a value the uploader settings encrypt is written encrypted, its key file can be read by its owner only (`-rw-------` in a `drwx------` folder), and the next start reads the value back, on both |
+| `ShareX -ExitShareX` | ends the running app, which saves its settings first, on both |
 | Video trimmer | opens a recording, and its Play button plays it: the time runs and the log says the player started, on both |
-| Open ShareX when you sign in to this Mac | ticking it in the settings writes the launch agent (ShareX with `-silent`), unticking it takes it away (Intel) |
+| Open ShareX when you sign in to this Mac | ticking it in the settings writes the launch agent (ShareX with `-silent`), unticking it takes it away, on both |
 | The packaged `ShareX.app` | builds, signs and starts on both |
-| Uploads | a capture went to a custom uploader at a server on the Mac itself, which received the PNG, and its address was on the clipboard afterwards (Intel). The first try timed out connecting and the retry went through |
-| Printing | with Print among the tasks after a capture, the capture brings up macOS's print panel; Escape closes it and the log says the printing was cancelled (Intel) |
+| Uploads | a capture went to a custom uploader at a server on the Mac itself, which received the PNG, and its address was on the clipboard afterwards, on both |
+| Printing | with Print among the tasks after a capture, the capture brings up macOS's print panel; Escape closes it and the log says the printing was cancelled, on both |
 
 The Retina display is a virtual one the script makes for the test
 ([macos-virtual-display.m](.github/scripts/macos-virtual-display.m)). A real one may still differ.
+
+Avalonia gives every screen a scaling of 1 on macOS, a Retina one too; Display diagnostics lists it as a finding.
+A window's own `RenderScaling` is right. So code that needs to know how many pixels a point is on a screen asks
+`ScreenPixels.GetPixelScaling` or `GetScalingAtPixel`, which ask macOS, and never reads `Screen.Scaling`. A pinned
+picture came up at twice its size on the Retina display until it did.
 
 ### Written, and not checked anywhere
 
@@ -84,12 +94,11 @@ The Retina display is a virtual one the script makes for the test
 - ShareX actually starting at sign-in from its launch agent: no CI Mac signs in again.
 - Restart from the settings (Restart now, after a change that needs one): ShareX ends and a shell started for
   the purpose opens it again.
-- Encrypted settings values. The encryption itself was tested on Windows; the file permissions were not.
-- Display diagnostics (Debug menu). It compiles and has never been opened on a Mac.
 - Clicks shown in a recording: the highlighter was checked by itself, not while recording.
 - Signing with the certificate on a Mac with a person at it, where the keychain asks for the password.
-- Toasts, the tray menu, pinned pictures and the editor on a Retina display. Their placement was moved from
-  pixels to points by reasoning, not by looking.
+- The menu bar icon's menu and the image editor on a Retina display. Their placement was moved from pixels to
+  points by reasoning, not by looking. The editor opens on the main display in the check.
+- The size of the custom mouse cursors (crosshair, hand) on a Retina display.
 - The video player window (Tools), printing to a real printer, the image editor's Print button, and Abort
   asking first when that setting is on.
 
