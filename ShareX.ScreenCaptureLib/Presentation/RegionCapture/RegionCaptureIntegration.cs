@@ -56,6 +56,15 @@ public static class RegionCaptureIntegration
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (request.Screenshot == null)
+        {
+            // The screen could not be captured, as on macOS before Screen Recording is allowed. There is nothing to
+            // select a region of, so this ends as a cancelled capture does.
+            DebugHelper.WriteLine("Region capture skipped: the screen could not be captured.");
+            request.CursorBitmap?.Dispose();
+            return Task.FromResult<AvaloniaRegionCaptureResult?>(null);
+        }
+
         try
         {
             AvaloniaBootstrapper.EnsureInitialized();
