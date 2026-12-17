@@ -224,14 +224,18 @@ namespace ShareX
         {
             if (OperatingSystem.IsMacOS())
             {
-                // A Mac keyboard has no Print Screen key. These sit beside the system's own Command + Shift + 3, 4 and 5.
+                // A Mac keyboard has no Print Screen key, so these are Command + Shift + a digit. macOS keeps 3, 4 and 5 for
+                // its own screenshots until those are switched off in System Settings, Keyboard, Keyboard Shortcuts.
+                // The Command key of a hotkey is its Win flag.
+                static HotkeySettings Command(HotkeyType job, InputKey key) => new HotkeySettings(job, key) { HotkeyInfo = { Win = true } };
+
                 return new List<HotkeySettings>
                 {
-                    new HotkeySettings(HotkeyType.RectangleRegion, InputKey.Control | InputKey.Shift | InputKey.D4),
-                    new HotkeySettings(HotkeyType.PrintScreen, InputKey.Control | InputKey.Shift | InputKey.D3),
-                    new HotkeySettings(HotkeyType.ActiveWindow, InputKey.Control | InputKey.Shift | InputKey.D2),
-                    new HotkeySettings(HotkeyType.ScreenRecorder, InputKey.Control | InputKey.Shift | InputKey.D5),
-                    new HotkeySettings(HotkeyType.ScreenRecorderGIF, InputKey.Control | InputKey.Shift | InputKey.D6)
+                    Command(HotkeyType.RectangleRegion, InputKey.Shift | InputKey.D4),
+                    Command(HotkeyType.PrintScreen, InputKey.Shift | InputKey.D3),
+                    Command(HotkeyType.ActiveWindow, InputKey.Shift | InputKey.D2),
+                    Command(HotkeyType.ScreenRecorder, InputKey.Shift | InputKey.D5),
+                    Command(HotkeyType.ScreenRecorderGIF, InputKey.Shift | InputKey.D6)
                 };
             }
 
