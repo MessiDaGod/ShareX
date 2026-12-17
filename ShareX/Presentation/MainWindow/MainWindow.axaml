@@ -325,14 +325,38 @@
                 Background="{DynamicResource ShareX.Brush.Background.Toolbar}"
                 BorderBrush="{DynamicResource ShareX.Brush.Border}"
                 BorderThickness="0,0,1,0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          HorizontalContentAlignment="Stretch">
-                <StackPanel x:Name="NavigationPanel"
-                            Margin="{DynamicResource ShareX.Density.Nav.PanelMargin}"
-                            Spacing="0"
-                            HorizontalAlignment="Stretch"/>
-            </ScrollViewer>
+            <DockPanel>
+                <!-- Narrows the sidebar to what matches, and lists the matching entries of its menus under it. -->
+                <Grid x:Name="NavigationSearchPanel"
+                      DockPanel.Dock="Top"
+                      Margin="{DynamicResource ShareX.Density.Nav.PanelMargin}"
+                      ColumnDefinitions="Auto,*">
+                    <controls:IconPresenter Margin="8,0,0,0"
+                                            Icon="{x:Static icons:AppIcons.Search}"
+                                            FontSize="14"
+                                            Opacity="0.7"
+                                            IsHitTestVisible="False"
+                                            VerticalAlignment="Center"
+                                            ZIndex="1"/>
+                    <TextBox x:Name="NavigationSearchBox"
+                             Grid.ColumnSpan="2"
+                             MinHeight="{DynamicResource ShareX.Density.Nav.ButtonHeight}"
+                             Padding="28,3,7,3"
+                             VerticalContentAlignment="Center"
+                             PlaceholderText="{x:Static res:Strings.MainWindow_SearchMenu}"
+                             AutomationProperties.Name="{x:Static res:Strings.MainWindow_SearchMenu}"
+                             TextChanged="OnNavigationSearchTextChanged"
+                             KeyDown="OnNavigationSearchKeyDown"/>
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto"
+                              HorizontalScrollBarVisibility="Disabled"
+                              HorizontalContentAlignment="Stretch">
+                    <StackPanel x:Name="NavigationPanel"
+                                Margin="{DynamicResource ShareX.Density.Nav.PanelMargin}"
+                                Spacing="0"
+                                HorizontalAlignment="Stretch"/>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
 
         <Grid x:Name="ThumbnailPanel"

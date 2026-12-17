@@ -2014,6 +2014,14 @@ Please select a different hotkey or quit the conflicting application and reopen 
   <data name="MainWindow_RunAction" xml:space="preserve">
     <value>Run action</value>
   </data>
+  <data name="MainWindow_SearchMenu" xml:space="preserve">
+    <value>Search</value>
+    <comment>Placeholder of the search box above the main window sidebar. Typing in it narrows the sidebar to the matching items.</comment>
+  </data>
+  <data name="MainWindow_SearchMenuNoMatches" xml:space="preserve">
+    <value>No matches</value>
+    <comment>Shown in the main window sidebar when nothing matches the text in its search box.</comment>
+  </data>
   <data name="MainWindow_SearchWithBingVisualSearch" xml:space="preserve">
     <value>Search with Bing Visual Search...</value>
   </data>

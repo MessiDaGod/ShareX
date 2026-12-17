@@ -65,6 +65,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
 {
     private readonly ITrayIconService _trayIconService;
     private readonly MainMenuBuilder _navigationMenuBuilder;
+    private readonly List<Control> _navigationSearchResults = new();
+    private List<NavigationSearchEntry>? _navigationSearchEntries;
     private readonly MainMenuBuilder _trayMenuBuilder;
     private readonly UploadInfoManager _uploadInfoManager = new();
     private ContextMenu? _activeContextMenu;
@@ -677,6 +679,8 @@ public partial class MainWindow : Window, INotifyPropertyChanged
     private void BuildNavigation()
     {
         NavigationPanel.Children.Clear();
+        _navigationSearchResults.Clear();
+        _navigationSearchEntries = null;
         int index = 0;
 
         foreach (MainNavigationSection section in _navigationMenuBuilder.BuildNavigation().Where(x => x.IsVisible))
@@ -697,15 +701,254 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             NavigationPanel.Children.Add(button);
             index++;
         }
+
+        ApplyNavigationSearch();
+    }
+
+    /// <summary>An entry of one of the sidebar's menus, which the search box can find.</summary>
+    private sealed record NavigationSearchEntry(MainNavigationSection Section, MainMenuEntry Entry);
+
+    private void OnNavigationSearchTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        ApplyNavigationSearch();
+    }
+
+    private void OnNavigationSearchKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && !string.IsNullOrEmpty(NavigationSearchBox.Text))
+        {
+            NavigationSearchBox.Text = string.Empty;
+            e.Handled = true;
+        }
+        else if (e.Key is Key.Enter or Key.Down)
+        {
+            Button? first = NavigationPanel.Children.OfType<Button>().FirstOrDefault(x => x.IsVisible);
+
+            if (first != null)
+            {
+                if (e.Key == Key.Down)
+                {
+                    first.Focus(NavigationMethod.Directional);
+                }
+                else
+                {
+                    first.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+                }
+            }
+
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>
+    /// Shows the sidebar items the search box's text matches, and under them the matching entries of the sidebar's
+    /// menus: a tool, a kind of capture. With no text the sidebar is whole again.
+    /// </summary>
+    private void ApplyNavigationSearch()
+    {
+        foreach (Control result in _navigationSearchResults)
+        {
+            NavigationPanel.Children.Remove(result);
+        }
+
+        _navigationSearchResults.Clear();
+
+        string query = (NavigationSearchBox.Text ?? string.Empty).Trim();
+
+        if (query.Length == 0)
+        {
+            _navigationSearchEntries = null;
+            NavigationPanel.ClearValue(WidthProperty);
+
+            foreach (Control child in NavigationPanel.Children)
+            {
+                child.IsVisible = true;
+            }
+
+            return;
+        }
+
+        // The sidebar is as wide as its widest item: kept as it is, so that it does not move while the items come and go
+        if (!NavigationPanel.IsSet(WidthProperty) && NavigationPanel.Bounds.Width > 0)
+        {
+            NavigationPanel.Width = NavigationPanel.Bounds.Width;
+        }
+
+        _navigationSearchEntries ??= CollectNavigationSearchEntries();
+
+        List<(Button Button, int Rank)> sections = NavigationPanel.Children.OfType<Button>()
+            .Where(x => x.Tag is MainNavigationSection)
+            .Select(x => (x, GetNavigationSearchRank(((MainNavigationSection)x.Tag!).Header, query)))
+            .ToList();
+        List<(NavigationSearchEntry Entry, int Rank)> entries = _navigationSearchEntries
+            .Select(x => (x, GetNavigationSearchRank(x.Entry.Header, query)))
+            .ToList();
+
+        // Text found as it was typed comes before text found with letters missing ("afer" for After capture tasks),
+        // and the second kind is shown only when there is none of the first
+        int best = Math.Max(sections.Select(x => x.Rank).DefaultIfEmpty().Max(), entries.Select(x => x.Rank).DefaultIfEmpty().Max());
+
+        foreach (Control child in NavigationPanel.Children)
+        {
+            child.IsVisible = false;
+        }
+
+        bool any = false;
+
+        foreach ((Button button, int rank) in sections)
+        {
+            if (best > 0 && rank == best)
+            {
+                button.IsVisible = true;
+                any = true;
+            }
+        }
+
+        foreach ((NavigationSearchEntry entry, int rank) in entries)
+        {
+            if (best > 0 && rank == best)
+            {
+                AddNavigationSearchResult(CreateNavigationSearchResult(entry));
+                any = true;
+            }
+        }
+
+        if (!any)
+        {
+            AddNavigationSearchResult(new TextBlock
+            {
+                Text = Strings.MainWindow_SearchMenuNoMatches,
+                Opacity = 0.7,
+                Margin = new Thickness(8, 6),
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+    }
+
+    private void AddNavigationSearchResult(Control result)
+    {
+        _navigationSearchResults.Add(result);
+        NavigationPanel.Children.Add(result);
+    }
+
+    private List<NavigationSearchEntry> CollectNavigationSearchEntries()
+    {
+        List<NavigationSearchEntry> result = new();
+
+        foreach (MainNavigationSection section in NavigationPanel.Children.OfType<Button>().Select(x => x.Tag).OfType<MainNavigationSection>())
+        {
+            try
+            {
+                IEnumerable<MainMenuEntry> entries = section.CreateCategories != null ?
+                    section.CreateCategories().SelectMany(x => x.Entries).Where(IsToolVisible) :
+                    section.CreateChildren?.Invoke() ?? Enumerable.Empty<MainMenuEntry>();
+
+                // What can be opened or started: not a check box of the menu, and not a menu inside the menu
+                result.AddRange(entries
+                    .Where(x => x.IsVisible && x.IsEnabled && !x.IsSeparator && x.ExecuteAsync != null &&
+                        x.ToggleType == MainMenuToggleType.None && x.CreateChildren == null && x.CreateCategories == null &&
+                        !string.IsNullOrWhiteSpace(x.Header))
+                    .Select(x => new NavigationSearchEntry(section, x)));
+            }
+            catch (Exception e)
+            {
+                DebugHelper.WriteException(e);
+            }
+        }
+
+        return result;
+    }
+
+    private Button CreateNavigationSearchResult(NavigationSearchEntry result)
+    {
+        Grid grid = new() { ColumnDefinitions = new ColumnDefinitions("20,*") };
+        grid.Children.Add(CreateAccentMenuIcon(string.IsNullOrEmpty(result.Entry.Icon) ? result.Section.Icon : result.Entry.Icon, 16));
+
+        TextBlock label = new()
+        {
+            Text = result.Entry.Header,
+            FontWeight = FontWeight.Normal,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            MaxLines = 1,
+            VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center,
+            Classes = { "nav-label" }
+        };
+        Grid.SetColumn(label, 1);
+        grid.Children.Add(label);
+
+        Button button = new()
+        {
+            Classes = { "nav-button" },
+            Content = grid
+        };
+        ToolTip.SetTip(button, result.Section.Header + " \u203A " + result.Entry.Header);
+        button.Click += (_, _) =>
+        {
+            NavigationSearchBox.Text = string.Empty;
+            QueueGridMenuEntry(result.Entry);
+        };
+        return button;
+    }
+
+    /// <summary>
+    /// 2 when the text holds what was typed, 1 when it holds the letters typed in their order, the first of them at the
+    /// start of a word, and 0 when it holds neither.
+    /// </summary>
+    internal static int GetNavigationSearchRank(string text, string query)
+    {
+        if (string.IsNullOrEmpty(text) || string.IsNullOrWhiteSpace(query))
+        {
+            return 0;
+        }
+
+        if (text.Contains(query.Trim(), StringComparison.CurrentCultureIgnoreCase))
+        {
+            return 2;
+        }
+
+        string letters = new(query.Where(x => !char.IsWhiteSpace(x)).Select(char.ToLowerInvariant).ToArray());
+
+        if (letters.Length < 3)
+        {
+            return 0;
+        }
+
+        string lower = text.ToLowerInvariant();
+
+        for (int start = 0; start < lower.Length; start++)
+        {
+            if (lower[start] != letters[0] || (start > 0 && char.IsLetterOrDigit(lower[start - 1])))
+            {
+                continue;
+            }
+
+            int found = 1;
+
+            for (int i = start + 1; i < lower.Length && found < letters.Length; i++)
+            {
+                if (lower[i] == letters[found])
+                {
+                    found++;
+                }
+            }
+
+            if (found == letters.Length)
+            {
+                return 1;
+            }
+        }
+
+        return 0;
     }
 
     private void ConfigureWindowHeightFromNavigation()
     {
         Avalonia.Size availableSize = new(double.PositiveInfinity, double.PositiveInfinity);
         NavigationPanel.Measure(availableSize);
+        NavigationSearchPanel.Measure(availableSize);
         TitleBar.Measure(availableSize);
 
-        double navigationHeight = Math.Ceiling(NavigationPanel.DesiredSize.Height);
+        double navigationHeight = Math.Ceiling(NavigationPanel.DesiredSize.Height + NavigationSearchPanel.DesiredSize.Height);
         double titleBarHeight = Math.Ceiling(TitleBar.DesiredSize.Height);
         double frameHeight = WindowFrameThickness * 2;
         double windowHeight = navigationHeight + titleBarHeight + frameHeight;
@@ -2243,9 +2486,23 @@ public partial class MainWindow : Window, INotifyPropertyChanged
             return;
         }
 
+        if (NavigationSearchBox.IsKeyboardFocusWithin)
+        {
+            // Typing in the search box is not a shortcut for the selected task
+            return;
+        }
+
         bool control = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         bool shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         bool alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+
+        if (e.Key == Key.F && !shift && !alt && (control || e.KeyModifiers.HasFlag(KeyModifiers.Meta)))
+        {
+            NavigationSearchBox.Focus();
+            NavigationSearchBox.SelectAll();
+            e.Handled = true;
+            return;
+        }
 
         if (IsListView && !control && !alt && TryMoveListSelection(e.Key, shift))
         {
