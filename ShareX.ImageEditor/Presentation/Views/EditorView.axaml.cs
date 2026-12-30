@@ -2393,7 +2393,8 @@ namespace ShareX.ImageEditor.Presentation.Views
                 [
                     new FilePickerFileType("PNG") { Patterns = ["*.png"] },
                     new FilePickerFileType("JPEG") { Patterns = ["*.jpg", "*.jpeg"] },
-                    new FilePickerFileType("WebP") { Patterns = ["*.webp"] }
+                    new FilePickerFileType("WebP") { Patterns = ["*.webp"] },
+                    new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }
                 ]
             });
 
@@ -2413,6 +2414,12 @@ namespace ShareX.ImageEditor.Presentation.Views
         {
             using var bitmap = GetSnapshot();
             if (bitmap == null) return;
+
+            if (PdfImageWriter.IsPdfFile(path))
+            {
+                PdfImageWriter.Save(bitmap, path);
+                return;
+            }
 
             var ext = System.IO.Path.GetExtension(path)?.ToLowerInvariant();
             var format = ext switch

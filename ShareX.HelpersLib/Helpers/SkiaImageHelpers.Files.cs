@@ -24,6 +24,7 @@
 #endregion License Information (GPL v3)
 
 using Avalonia.Controls;
+using ShareX.AvaloniaUI.Imaging;
 using SkiaSharp;
 using System;
 using System.Drawing;
@@ -57,11 +58,18 @@ public static partial class SkiaImageHelpers
     public static bool SaveImage(SKBitmap img, string filePath)
     {
         FileHelpers.CreateDirectoryFromFilePath(filePath);
-        ImageFileFormat imageFormat = GetImageFormat(filePath);
 
         try
         {
-            img.Save(filePath, imageFormat);
+            if (PdfImageWriter.IsPdfFile(filePath))
+            {
+                PdfImageWriter.Save(img, filePath);
+            }
+            else
+            {
+                img.Save(filePath, GetImageFormat(filePath));
+            }
+
             return true;
         }
         catch (Exception e)
@@ -102,8 +110,9 @@ public static partial class SkiaImageHelpers
     {
         string initialDirectory = useLastDirectory && Directory.Exists(HelpersOptions.LastSaveDirectory)
             ? HelpersOptions.LastSaveDirectory : Path.GetDirectoryName(filePath);
-        int filterIndex = TryGetImageFormat(filePath, out EImageFormat imageFormat) ? GetSaveImageFilterIndex(imageFormat) : 1;
-        string selectedPath = FileDialogHelpers.SaveFile(filter: SaveImageFilter,
+        int filterIndex = PdfImageWriter.IsPdfFile(filePath) ? SaveImageFormats.Length + 1
+            : TryGetImageFormat(filePath, out EImageFormat imageFormat) ? GetSaveImageFilterIndex(imageFormat) : 1;
+        string selectedPath = FileDialogHelpers.SaveFile(filter: SaveImageFilter + "|PDF (*.pdf)|*.pdf",
             fileName: Path.GetFileName(filePath), initialDirectory: initialDirectory, defaultExtension: "png", filterIndex: filterIndex);
         if (!string.IsNullOrEmpty(selectedPath) && SaveImage(img, selectedPath))
         {
