@@ -118,7 +118,7 @@ public sealed class DesktopScreen
     {
         if (OperatingSystem.IsWindows()) return FromPoint(CaptureHelpers.GetCursorPosition());
 
-        // Not by the cursor's pixel: that one can be on two displays, which overlap in pixels when their scales differ
+        // By the cursor's place in points, as macOS gives it, and not by the pixel that is worked out from it
         MacOSDisplay display = MacOSDesktop.GetCursorDisplay();
         return AllScreens.FirstOrDefault(x => x.Bounds == display?.Pixels) ?? PrimaryScreen;
     }

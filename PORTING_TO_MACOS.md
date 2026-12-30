@@ -102,6 +102,8 @@ magnifier and its labels at half theirs.
 - The menu bar icon's menu and the image editor on a Retina display. Their placement was moved from pixels to
   points by reasoning, not by looking. The editor opens on the main display in the check.
 - The size of the custom mouse cursors (crosshair, hand) on a Retina display.
+- A picture of the entire screen where a Retina display pushes another one outward. The places were checked by
+  their numbers, over many layouts; no picture was taken.
 - The video player window (Tools), printing to a real printer, the image editor's Print button, and Abort
   asking first when that setting is on.
 
@@ -156,6 +158,10 @@ as a sound input in Task settings, Screen recorder, Screen recording options.
 - **ShareX counts in pixels on macOS, as it does on Windows; macOS places windows in points.**
   [ScreenPixels.cs](ShareX.HelpersLib/Helpers/ScreenPixels.cs) is the one place that converts. A window
   belongs to one display on macOS, so region capture always opens on the display under the mouse.
+  `MacOSDesktop.ArrangeDisplays` gives every display its place in pixels, with the main one at 0,0. A Retina
+  display takes twice its points, so a display beyond it is moved outward to make room: no pixel is on two
+  displays, and the gap that can leave between displays is black in a picture of the entire screen. A display
+  that mirrors another is left out.
 - **The mouse highlighter looks at the buttons instead of hooking them.** macOS tells a program of other
   programs' clicks only after the user allows it to watch all input. Looking two hundred times a second takes
   no permission. Its sizes are points on macOS, so a highlight is as large on a Retina display as elsewhere.

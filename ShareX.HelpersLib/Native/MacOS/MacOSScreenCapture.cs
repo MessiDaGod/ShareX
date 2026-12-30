@@ -30,7 +30,6 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 
 namespace ShareX.HelpersLib
@@ -103,12 +102,6 @@ namespace ShareX.HelpersLib
             RequestAccess();
 
             MacOSDisplay[] displays = MacOSDesktop.GetDisplays();
-
-            // One whole display: nothing of another one that overlaps it in pixels belongs in the picture.
-            if (displays.FirstOrDefault(x => x.Pixels == rect) is MacOSDisplay whole)
-            {
-                displays = [whole];
-            }
 
             SKBitmap result = null;
             SKCanvas canvas = null;
