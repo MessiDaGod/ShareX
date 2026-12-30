@@ -426,6 +426,9 @@ Clipboard does not contain an image.</value>
   <data name="EditorView_ZoomCtrlWheel" xml:space="preserve">
     <value>Zoom (Ctrl + Wheel)</value>
   </data>
+  <data name="EditorWindow_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
   <data name="EffectBrowserPanel_Category_Adjustments" xml:space="preserve">
     <value>Adjustments</value>
   </data>

@@ -149,6 +149,10 @@ as a sound input in Task settings, Screen recorder, Screen recording options.
   FFmpeg. On Windows both still use the Windows media player.
 - **Printing goes through macOS's print panel** ([MacOSPrinting.cs](ShareX.HelpersLib/Native/MacOS/MacOSPrinting.cs)),
   the picture fitted to the page. "Print at once, without the macOS print panel" in the settings skips it.
+- **The image editor has a File menu in the menu bar**
+  ([MacOSFileMenu.cs](ShareX.ImageEditor/Presentation/Views/MacOSFileMenu.cs)): New, Open, Open recent, Close, Save,
+  Save as, Upload, Pin and Print. Avalonia shows a window's menu only while that window is in front, so the other
+  windows have the ShareX menu alone. The menu takes its shortcuts before the window sees the keys.
 - **ShareX counts in pixels on macOS, as it does on Windows; macOS places windows in points.**
   [ScreenPixels.cs](ShareX.HelpersLib/Helpers/ScreenPixels.cs) is the one place that converts. A window
   belongs to one display on macOS, so region capture always opens on the display under the mouse.

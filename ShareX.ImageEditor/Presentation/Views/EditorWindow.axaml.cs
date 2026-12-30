@@ -64,6 +64,11 @@ namespace ShareX.ImageEditor.Presentation.Views
             DataContext = _viewModel;
             _viewModel.WindowTitle = GetWindowTitle(null);
 
+            if (OperatingSystem.IsMacOS())
+            {
+                MacOSFileMenu.Attach(this, _viewModel);
+            }
+
             if (_options?.AutoSizeWindow == true)
             {
                 _autoSizePending = true;

@@ -620,6 +620,11 @@ namespace ShareX.ImageEditor.Localization {
                 return ResourceManager.GetString("EditorView_ZoomCtrlWheel", resourceCulture);
             }
         }
+        public static string EditorWindow_Close {
+            get {
+                return ResourceManager.GetString("EditorWindow_Close", resourceCulture);
+            }
+        }
         public static string EffectBrowserPanel_SearchimageeffectsEllipsis {
             get {
                 return ResourceManager.GetString("EffectBrowserPanel_SearchimageeffectsEllipsis", resourceCulture);

@@ -109,6 +109,12 @@ namespace ShareX.ImageEditor.Presentation.ViewModels
             return false;
         }
 
+        /// <summary>Whether a toolbar item has this hotkey.</summary>
+        public bool HasToolbarHotkey(Key key, KeyModifiers modifiers)
+        {
+            return _toolbarItems.Any(item => item.Hotkeys.Any(hotkey => ToolbarHotkeyHelper.Matches(hotkey, key, modifiers)));
+        }
+
         /// <summary>
         /// Applies a host-specific toolbar layout without changing the image editor's toolbar settings.
         /// </summary>
