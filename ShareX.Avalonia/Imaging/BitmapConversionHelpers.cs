@@ -79,7 +79,7 @@ namespace ShareX.AvaloniaUI.Imaging
                     var info = new SKImageInfo(
                         pixelSize.Width,
                         pixelSize.Height,
-                        SKColorType.Bgra8888, // Avalonia usually uses BGRA
+                        SKColorType.Bgra8888,
                         SKAlphaType.Premul);
 
                     var skBitmap = new SKBitmap(info);
@@ -110,6 +110,7 @@ namespace ShareX.AvaloniaUI.Imaging
                             }
                         }
                     }
+                    EnsureBgra(skBitmap, locked.Format);
                     return skBitmap;
                 }
             }
@@ -121,7 +122,18 @@ namespace ShareX.AvaloniaUI.Imaging
                 var skBitmap = new SKBitmap(info);
                 var pixels = skBitmap.GetPixels(out IntPtr length);
                 avaloniaBitmap.CopyPixels(new PixelRect(0, 0, pixelSize.Width, pixelSize.Height), pixels, (int)length, info.RowBytes);
+                EnsureBgra(skBitmap, avaloniaBitmap.Format);
                 return skBitmap;
+            }
+        }
+
+        // Avalonia hands pixels over in the bitmap's own order. For one it has drawn or decoded that is BGRA on Windows and
+        // RGBA on macOS, where red and blue would change places.
+        private static void EnsureBgra(SKBitmap bitmap, Avalonia.Platform.PixelFormat? format)
+        {
+            if (format == Avalonia.Platform.PixelFormat.Rgba8888)
+            {
+                SKSwizzle.SwapRedBlue(bitmap.GetPixels(), bitmap.Width * bitmap.Height);
             }
         }
 
