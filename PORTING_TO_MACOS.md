@@ -165,6 +165,8 @@ as a sound input in Task settings, Screen recorder, Screen recording options.
 - **The mouse highlighter looks at the buttons instead of hooking them.** macOS tells a program of other
   programs' clicks only after the user allows it to watch all input. Looking two hundred times a second takes
   no permission. Its sizes are points on macOS, so a highlight is as large on a Retina display as elsewhere.
+- **One ShareX runs for each user, not for each login session.** Every Terminal window is a session of its own on
+  macOS, so a command such as `ShareX -ExitShareX` typed there found no ShareX running and started another one.
 - **Scrolling capture turns the wheel under the mouse**, which takes the Accessibility permission. macOS
   drops the wheel turns of a program that is not allowed without a word, so ShareX asks first and says so.
 - **Default hotkeys are Command+Shift+2 to 6**: 4 region, 3 the monitor the mouse is on, 2 active window,

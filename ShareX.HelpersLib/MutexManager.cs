@@ -40,7 +40,7 @@ namespace ShareX.HelpersLib
 
         public MutexManager(string mutexName, int timeout)
         {
-            mutex = new Mutex(false, mutexName);
+            mutex = CreateMutex(mutexName, out _);
 
             try
             {
@@ -56,7 +56,7 @@ namespace ShareX.HelpersLib
         {
             try
             {
-                using (Mutex mutex = new Mutex(false, mutexName, out bool createdNew))
+                using (Mutex mutex = CreateMutex(mutexName, out bool createdNew))
                 {
                     return !createdNew;
                 }
@@ -66,6 +66,18 @@ namespace ShareX.HelpersLib
             }
 
             return false;
+        }
+
+        private static Mutex CreateMutex(string mutexName, out bool createdNew)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return new Mutex(false, mutexName, out createdNew);
+            }
+
+            // By itself a name holds for one login session. On macOS every Terminal window is a session of its own, apart
+            // from the one Finder starts applications in, so there the name is shared by all the sessions of the user.
+            return new Mutex(false, mutexName, new NamedWaitHandleOptions { CurrentUserOnly = true, CurrentSessionOnly = false }, out createdNew);
         }
 
         public void Dispose()
