@@ -31,5 +31,27 @@ namespace ShareX
     public class HotkeysConfig : SettingsBase<HotkeysConfig>
     {
         public List<HotkeySettings> Hotkeys = HotkeyManager.GetDefaultHotkeyList();
+
+        /// <summary>
+        /// Command + Shift + 3 on macOS captured every monitor in one picture at first. Set once it has been changed to the
+        /// monitor the mouse is on, so that a user who goes back to the entire screen keeps it.
+        /// </summary>
+        public bool MacOSMonitorHotkeyApplied = false;
+
+        /// <summary>Changes the saved Command + Shift + 3 to the monitor the mouse is on, the first time only.</summary>
+        public void ApplyMacOSMonitorHotkey()
+        {
+            if (MacOSMonitorHotkeyApplied) return;
+
+            MacOSMonitorHotkeyApplied = true;
+
+            foreach (HotkeySettings hotkey in Hotkeys)
+            {
+                if (hotkey.HotkeyInfo is { Win: true, Hotkey: InputKey.Shift | InputKey.D3 } && hotkey.TaskSettings?.Job == HotkeyType.PrintScreen)
+                {
+                    hotkey.TaskSettings.Job = HotkeyType.ActiveMonitor;
+                }
+            }
+        }
     }
 }

@@ -161,8 +161,9 @@ as a sound input in Task settings, Screen recorder, Screen recording options.
   no permission. Its sizes are points on macOS, so a highlight is as large on a Retina display as elsewhere.
 - **Scrolling capture turns the wheel under the mouse**, which takes the Accessibility permission. macOS
   drops the wheel turns of a program that is not allowed without a word, so ShareX asks first and says so.
-- **Default hotkeys are Control+Shift+2 to 6**: 4 region, 3 full screen, 2 active window, 5 recording, 6 GIF.
-  macOS keeps Command+Shift+3, 4 and 5 for itself.
+- **Default hotkeys are Command+Shift+2 to 6**: 4 region, 3 the monitor the mouse is on, 2 active window,
+  5 recording, 6 GIF. macOS keeps 3, 4 and 5 for itself until its own screenshot shortcuts are switched off in
+  System Settings.
 - **Secrets are not in the Keychain.** It asks for the login password after every rebuild of an app with no
   certificate. Passwords and tokens in the settings are encrypted with a key in
   `~/Library/Application Support/ShareX.Keys/settings.key`, which only the user can read. Settings are in

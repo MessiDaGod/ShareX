@@ -226,13 +226,13 @@ namespace ShareX
             {
                 // A Mac keyboard has no Print Screen key, so these are Command + Shift + a digit. macOS keeps 3, 4 and 5 for
                 // its own screenshots until those are switched off in System Settings, Keyboard, Keyboard Shortcuts.
-                // The Command key of a hotkey is its Win flag.
+                // The Command key of a hotkey is its Win flag. 3 takes the monitor the mouse is on, not all of them in one.
                 static HotkeySettings Command(HotkeyType job, InputKey key) => new HotkeySettings(job, key) { HotkeyInfo = { Win = true } };
 
                 return new List<HotkeySettings>
                 {
                     Command(HotkeyType.RectangleRegion, InputKey.Shift | InputKey.D4),
-                    Command(HotkeyType.PrintScreen, InputKey.Shift | InputKey.D3),
+                    Command(HotkeyType.ActiveMonitor, InputKey.Shift | InputKey.D3),
                     Command(HotkeyType.ActiveWindow, InputKey.Shift | InputKey.D2),
                     Command(HotkeyType.ScreenRecorder, InputKey.Shift | InputKey.D5),
                     Command(HotkeyType.ScreenRecorderGIF, InputKey.Shift | InputKey.D6)

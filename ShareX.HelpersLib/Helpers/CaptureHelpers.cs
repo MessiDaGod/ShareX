@@ -49,12 +49,12 @@ namespace ShareX.HelpersLib
 
         public static Rectangle GetActiveScreenBounds()
         {
-            return DesktopScreen.FromPoint(GetCursorPosition()).Bounds;
+            return DesktopScreen.FromCursor().Bounds;
         }
 
         public static Rectangle GetActiveScreenWorkingArea()
         {
-            return DesktopScreen.FromPoint(GetCursorPosition()).WorkingArea;
+            return DesktopScreen.FromCursor().WorkingArea;
         }
 
         public static Rectangle GetPrimaryScreenBounds()

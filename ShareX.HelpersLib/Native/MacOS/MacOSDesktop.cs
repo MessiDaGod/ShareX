@@ -194,10 +194,19 @@ namespace ShareX.HelpersLib
             return best ?? displays.FirstOrDefault(x => x.Pixels.Contains(pixels.Location)) ?? displays.FirstOrDefault();
         }
 
+        /// <summary>
+        /// The display a place in points is on, or the main display when it is on none. Displays never overlap in points.
+        /// In pixels they can, when a Retina display sits beside another one.
+        /// </summary>
+        public static MacOSDisplay FindDisplayAtPoint(MacOSDisplay[] displays, double x, double y)
+        {
+            return displays.FirstOrDefault(d => x >= d.Points.Left && x < d.Points.Right && y >= d.Points.Top && y < d.Points.Bottom) ??
+                displays.FirstOrDefault();
+        }
+
         public static Point PointsToPixels(MacOSDisplay[] displays, double x, double y)
         {
-            MacOSDisplay display = displays.FirstOrDefault(d => x >= d.Points.Left && x < d.Points.Right && y >= d.Points.Top && y < d.Points.Bottom) ??
-                displays.FirstOrDefault();
+            MacOSDisplay display = FindDisplayAtPoint(displays, x, y);
 
             if (display == null)
             {
@@ -255,17 +264,30 @@ namespace ShareX.HelpersLib
         /// <summary>Where the cursor is among displays read earlier, for a caller that asks many times a second.</summary>
         public static Point GetCursorPosition(MacOSDisplay[] displays)
         {
+            return TryGetCursorPoint(out MacOSNative.CGPoint location) ? PointsToPixels(displays, location.X, location.Y) : Point.Empty;
+        }
+
+        /// <summary>The display the cursor is on.</summary>
+        public static MacOSDisplay GetCursorDisplay()
+        {
+            MacOSDisplay[] displays = GetDisplays();
+            return TryGetCursorPoint(out MacOSNative.CGPoint location) ? FindDisplayAtPoint(displays, location.X, location.Y) : displays.FirstOrDefault();
+        }
+
+        private static bool TryGetCursorPoint(out MacOSNative.CGPoint location)
+        {
             IntPtr eventRef = MacOSNative.CGEventCreate(IntPtr.Zero);
 
             if (eventRef == IntPtr.Zero)
             {
-                return Point.Empty;
+                location = default;
+                return false;
             }
 
             try
             {
-                MacOSNative.CGPoint location = MacOSNative.CGEventGetLocation(eventRef);
-                return PointsToPixels(displays, location.X, location.Y);
+                location = MacOSNative.CGEventGetLocation(eventRef);
+                return true;
             }
             finally
             {

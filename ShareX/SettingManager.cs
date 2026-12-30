@@ -329,6 +329,11 @@ namespace ShareX
 
         private static void HotkeysConfigBackwardCompatibilityTasks()
         {
+            if (OperatingSystem.IsMacOS())
+            {
+                HotkeysConfig.ApplyMacOSMonitorHotkey();
+            }
+
             if (SystemOptions.DisableUpload)
             {
                 foreach (TaskSettings taskSettings in HotkeysConfig.Hotkeys.Select(x => x.TaskSettings))

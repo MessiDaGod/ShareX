@@ -113,6 +113,16 @@ public sealed class DesktopScreen
         return screen == null ? null : new DesktopScreen(screen);
     });
 
+    /// <summary>The screen the mouse cursor is on.</summary>
+    public static DesktopScreen FromCursor()
+    {
+        if (OperatingSystem.IsWindows()) return FromPoint(CaptureHelpers.GetCursorPosition());
+
+        // Not by the cursor's pixel: that one can be on two displays, which overlap in pixels when their scales differ
+        MacOSDisplay display = MacOSDesktop.GetCursorDisplay();
+        return AllScreens.FirstOrDefault(x => x.Bounds == display?.Pixels) ?? PrimaryScreen;
+    }
+
     public static DesktopScreen FromRectangle(Rectangle bounds) => !OperatingSystem.IsWindows() ? FindScreen(bounds) : DesktopServices.Run(() =>
     {
         var screens = DesktopServices.GetWindow().Screens;
